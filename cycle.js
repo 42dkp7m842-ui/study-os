@@ -116,3 +116,15 @@ function planRates(){
  }
  return `<details class="card"><summary>当初の必須枠に対する達成率</summary><p>${total?Math.round(100*actual/total)+'%':'計画履歴が不足しています'}</p><small>当日の画面を開いた時点で保存した必須枠と、その枠に結び付く学習実績を比較します。</small>${groups.map((g,i)=>`<h3>${['曜日別','日程タイプ別','時間帯別'][i]}</h3>${Object.entries(g).map(([k,[p,a]])=>`<p>${esc(k)}　${Math.round(a*100/p)}%（${a}／${p}分）</p>`).join('')}`).join('')}</details>`
 }
+const themeOptions=[['system','端末に合わせる'],['light','ライトモード'],['dark','ダークモード']];
+const systemTheme=window.matchMedia?.('(prefers-color-scheme: dark)');
+function applyTheme(){
+  const choice=state.settings.theme;
+  const theme=['light','dark'].includes(choice)?choice:systemTheme?.matches?'dark':'light';
+  document.documentElement.dataset.theme=theme;
+  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#101b2c':'#163455';
+}
+function setTheme(value){
+  if(themeOptions.some(([key])=>key===value))mutate(()=>state.settings.theme=value);
+}
+systemTheme?.addEventListener('change',applyTheme);

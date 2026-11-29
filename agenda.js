@@ -77,7 +77,7 @@ function baseDay(date){
   add('bath',office&&sport?'22:30':'22:00',office&&sport?'23:00':'22:30','入浴','お風呂');
   add('wake','00:00','06:00','睡眠'); add('bed','23:00','24:00','睡眠');
   if(office||type==='remote')add('work','09:00','18:00','仕事');
-  if(date>=accountingStart&&dow(date)!==0){
+  if(date>=accountingStart&&type!=='off'&&dow(date)!==0){
     const start=type==='remote'?'08:30':'07:00';
     add('bookkeeping',start,hh(mins(start)+20),'簿記論','スタディング｜簿記論の個別問題 2問');
   }

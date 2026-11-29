@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const elements={},db=new Map();
-const env=vm.createContext({document:{getElementById:id=>elements[id]??={}},window:{scrollY:0},scrollTo(){},localStorage:{getItem:k=>db.get(k)||null,setItem:(k,v)=>db.set(k,v)},setInterval(){},navigator:{},crypto:require('node:crypto').webcrypto,confirm:()=>true,prompt:()=>'',alert(){},URL});
+const env=vm.createContext({document:{documentElement:{dataset:{}},querySelector:()=>({}),getElementById:id=>elements[id]??={}},window:{scrollY:0},scrollTo(){},localStorage:{getItem:k=>db.get(k)||null,setItem:(k,v)=>db.set(k,v)},setInterval(){},navigator:{},crypto:require('node:crypto').webcrypto,confirm:()=>true,prompt:()=>'',alert(){},URL});
 const run=s=>vm.runInContext(s,env);
 for(const m of fs.readFileSync('index.html','utf8').matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g))run(m[1]?fs.readFileSync(m[1],'utf8'):m[2]);
 for(const tab of ['today','day','week','calendar','tasks','review','more','habits','music','focus','settings']){env.go(tab);assert.ok(elements.app.innerHTML.length>100)}
@@ -19,5 +19,16 @@ assert.equal(env.dayItems('2026-12-08').filter(e=>e.category==='筋トレ').leng
 assert.ok(!env.dayItems('2026-12-06').some(e=>e.category==='筋トレ'));
 for(const date of run('weekDays')(d)){assert.ok(env.dayItems(date).filter(e=>e.category==='睡眠').reduce((v,e)=>v+run('mins')(e.end)-run('mins')(e.start),0)>=420)}
 console.log('PASS: move and origin suppression, next-week recurrence, exercise auto-status, reserve cap, sleep duration');
+
+// Off days still allow intentional entries and protect sleep and exercise.
+run("state.days['2026-12-08']={type:'off'};state.days['2026-12-13']={type:'off'};weekCache.clear()");
+for(const date of ['2026-12-08','2026-12-13']){
+  assert.ok(!env.dayItems(date).some(e=>['FAR','簿記論','学習予備'].includes(e.category)));
+  assert.ok(!env.planSlots(date).some(s=>s.date===date));
+}
+assert.ok(env.dayItems('2026-12-08').some(e=>e.category==='筋トレ'));
+assert.equal(env.weekly('2026-12-13').sunUsed,0);
+run("state.days['2026-12-08'].type='remote';weekCache.clear()");
+assert.ok(env.dayItems('2026-12-08').some(e=>e.category==='簿記論'));
 
 (async()=>{const before=run('JSON.stringify(state)');await env.restore({files:[{text:async()=>'{bad'}]});assert.equal(run('JSON.stringify(state)'),before);await env.restore({files:[{text:async()=>before}]});assert.equal(db.get('study-os-local-v1-before-restore'),before);assert.equal(run("state.logs.find(l=>l.taskId==='test').minutes"),5);console.log('PASS: screens, timer, library, planner, exports, period, backup and restore')})().catch(e=>{console.error(e);process.exitCode=1});
