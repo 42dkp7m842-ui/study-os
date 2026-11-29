@@ -68,3 +68,21 @@ nav.tabs {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:
 @media(min-width:700px){nav.tabs {max-width:840px;margin-inline:auto;border:1px solid #d6e2dd;border-radius:18px 18px 0 0;padding-inline:10px}}
 
 nav.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}.tabs button{font-size:.85rem}#focusClock{display:block;font-size:1.8rem;font-variant-numeric:tabular-nums}.next-action,header,.music-head{background-image:none}@media(prefers-color-scheme:dark){:root{color-scheme:dark}body{background:#131c21;color:#edf2f1}.card,.agenda-dialog,nav.tabs,.music-track{background:#222d33;color:#edf2f1}.metric,.slot,input,select,textarea,.next-action{background:#2d393f;color:#edf2f1}.muted,.fine,label,.metric small,.next-action h3{color:#c2d1cb}.tabs button{color:#b9c9c2}.tabs button[aria-current=page]{color:#e9fff4;background:#315648}}
+
+.tabs button{display:grid;justify-items:center;align-content:center;gap:3px;color:#334155;font-size:.8rem;border-top:3px solid transparent}
+.tabs svg{width:23px;height:23px}
+.tabs button[aria-current=page]{border-top-color:currentColor;background:#d6eee2;color:#114732}
+small,.fine,.muted,.footer,.music-track small{color:#465568}
+@media(prefers-color-scheme:dark){
+ .tabs button{color:#d2dbe6}.tabs button[aria-current=page]{color:#ceffe7;background:#244b3e}
+ small,.fine,.muted,.footer,.music-track small,.progress-row small,.month-grid>small{color:#ced9e3}
+ .progress-row strong,main a:not(.music-track){color:#a4ebce}
+ input,select,textarea{border-color:#8596a5}input::placeholder,textarea::placeholder{color:#bfccd5}
+ .timetable-entry{--surface:#273540;--stroke:#607688;--ink:#eef5fc}
+ .timetable-entry[data-status="実施済"]{--surface:#203c30;--stroke:#608d76;--ink:#d5ffe3}
+ .timetable-entry[data-status="一部実施"]{--surface:#223952;--stroke:#708eaf;--ink:#dfedff}
+ .timetable-entry[data-status="未実施"]{--surface:#443326;--stroke:#a28265;--ink:#ffead4}
+ .timetable-entry .quick-status{background:var(--surface);color:var(--ink)}
+ .month-grid .cal-day small,.notice small,.slot.done,.slot.conflict,.slot.reserve small,.tag small{color:#243749}
+ .slot.reserve{background:#344352}.slot.reserve small{color:#e0eaf1}
+}
