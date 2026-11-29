@@ -227,10 +227,28 @@ function editItem(date,i,generated){
     f.status.add(new Option('一部実施','一部実施'));f.status.value='一部実施';
   }
   f.fixed.checked=e.fixed;f.duration.value=mins(e.end)-mins(e.start);
-  function hints(){if(f.date.value)$('agendaFree').textContent='移動先の空き時間 '+freeDay(f.date.value,e.id).map(([a,b])=>hh(a)+'〜'+hh(b)).join('、');}
-  function length(){if(f.start.value&&f.end.validity.valid)f.duration.value=mins(f.end.value)-mins(f.start.value);}
-  f.date.onchange=hints;f.start.onchange=length;f.end.onchange=length;
-  f.duration.onchange=()=>{const end=mins(f.start.value)+Number(f.duration.value);if(end<=1440)f.end.value=hh(end);};
+  function hints(){
+    const area=form.querySelector('#agendaFree');
+    area.replaceChildren();
+    if(!f.date.value)return;
+    const duration=Number(f.duration.value);
+    if(!Number.isInteger(duration)||duration<1)return;
+    const choices=freeDay(f.date.value,e.id).filter(([a,b])=>b-a>=duration);
+    area.textContent=choices.length?'空き時間に移動（所要 '+duration+'分）':'この長さで入る空き時間はありません';
+    for(const [a,b] of choices){
+      const pick=document.createElement('button');
+      pick.type='button';pick.className='secondary';pick.textContent=hh(a)+'〜'+hh(b);
+      pick.onclick=()=>{f.start.value=hh(a);f.end.value=hh(a+duration);};
+      area.append(' ',pick);
+    }
+  }
+  function adjustEnd(){
+    const duration=Number(f.duration.value),end=mins(f.start.value)+duration;
+    f.end.value=Number.isInteger(duration)&&duration>0&&end<=1440?hh(end):'';
+    hints();
+  }
+  f.date.onchange=hints;f.start.onchange=adjustEnd;f.duration.onchange=adjustEnd;
+  f.end.onchange=()=>{if(f.start.value&&f.end.value&&f.end.validity.valid)f.duration.value=mins(f.end.value)-mins(f.start.value);hints();};
   function finish(){dialog.close();dialog.remove();render();}
   form.querySelector('[data-action="close"]').onclick=finish;
   function action(label,fn){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.onclick=fn;form.append(b);}
