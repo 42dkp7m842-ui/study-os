@@ -7,10 +7,10 @@ const assert=require('node:assert/strict');
  const ctx=await browser.newContext({viewport:{width,height:850},colorScheme:width===375?'light':'dark'});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8080/');await page.locator('nav button').first().waitFor();
- for(const name of ['Planner','Learning','Insights','More','Today']){await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();assert.ok(await page.locator('main').innerText());}
+ for(const name of ['予定','教材','分析','その他','今日']){await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();assert.ok(await page.locator('main').innerText());}
  await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();
  await ctx.setOffline(true);await page.reload();await page.locator('nav button').first().waitFor();
- await page.getByRole('button',{name:'More',exact:true}).click();await page.getByRole('button',{name:'音楽',exact:true}).click();assert.equal(await page.locator('.music-track').count(),8);
+ await page.getByRole('button',{name:'その他',exact:true}).click();assert.equal(await page.locator('nav svg').count(),5);assert.equal(await page.getByText('関連アプリ',{exact:true}).count(),0);await page.getByRole('button',{name:'音楽',exact:true}).click();assert.equal(await page.locator('.music-track').count(),8);
  assert.deepEqual(errors,[]);await ctx.close();
  }
  }finally{await browser.close()}
