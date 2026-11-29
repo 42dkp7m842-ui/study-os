@@ -17,7 +17,7 @@ assert.ok(!env.dayItems(d).some(e=>e.id===original.id));assert.equal(env.exercis
 assert.ok(env.habitChecks().includes('selected>達成'));assert.ok(env.weekly(d).sunUsed<=180);
 assert.equal(env.dayItems('2026-12-08').filter(e=>e.category==='筋トレ').length,1);
 assert.ok(!env.dayItems('2026-12-06').some(e=>e.category==='筋トレ'));
-for(const date of env.weekDays(d)){assert.ok(env.dayItems(date).filter(e=>e.category==='睡眠').reduce((v,e)=>v+run('mins')(e.end)-run('mins')(e.start),0)>=420)}
+for(const date of run('weekDays')(d)){assert.ok(env.dayItems(date).filter(e=>e.category==='睡眠').reduce((v,e)=>v+run('mins')(e.end)-run('mins')(e.start),0)>=420)}
 console.log('PASS: move and origin suppression, next-week recurrence, exercise auto-status, reserve cap, sleep duration');
 
 (async()=>{const before=run('JSON.stringify(state)');await env.restore({files:[{text:async()=>'{bad'}]});assert.equal(run('JSON.stringify(state)'),before);await env.restore({files:[{text:async()=>before}]});assert.equal(db.get('study-os-local-v1-before-restore'),before);assert.equal(run("state.logs.find(l=>l.taskId==='test').minutes"),5);console.log('PASS: screens, timer, library, planner, exports, period, backup and restore')})().catch(e=>{console.error(e);process.exitCode=1});
