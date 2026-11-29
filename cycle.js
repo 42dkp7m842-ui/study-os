@@ -40,3 +40,22 @@ function importAnalysis(){try{const json=JSON.parse($('analysisJSON').value.trim
 function useAnalysis(id){if((state.experiments||[]).filter(e=>!e.result).length>=2)return alert('実施中は2件までです');const a=state.periodAI?.find(e=>e.id===id)?.analysis;if(a)mutate(()=>(state.experiments??=[]).push({date:today(),action:a.action,measure:a.measure,cause:a.cause,before:a.summary}))}
 function taskMeta(t){return `<label>教材 / 章 / 論点 / 問題範囲<input id="path-${t.id}" value="${esc(t.path||'')}"></label><label>マイルストーン<input type="date" id="mile-${t.id}" value="${esc(t.milestone||'')}"></label><label>優先度<select id="rank-${t.id}">${['普通','高','低'].map(v=>`<option ${t.priority===v?'selected':''}>${v}</option>`).join('')}</select></label>`}
 function splitTask(id){const t=state.tasks.find(t=>t.id===id);const name=prompt('切り出す問題・ページ範囲');if(!name)return;const minutes=Number(prompt('元教材から移す見積時間（分）'));if(!Number.isInteger(minutes)||minutes<=0||minutes>=t.minutes)return alert('元教材の所要時間未満で入力してください');mutate(()=>{t.minutes-=minutes;state.tasks.splice(state.tasks.indexOf(t)+1,0,{...t,id:uid(),parentId:id,path:t.path||t.name,name,minutes,status:'todo',mastery:0})})}
+function historyPanel(){
+ const records=Object.entries(state.habitMarks||{});
+ return `<section class="card"><h3>習慣の記録</h3>${habitList().map(h=>{const data=new Map(records.map(([d,marks])=>[d,marks[h.id]]));if(h.id==='h3'||h.id==='h4'){const category=h.id==='h3'?'筋トレ':'有酸素運動';for(const e of Object.values(state.agendaEdits||{}))if(!e.deleted&&!data.get(e.date)&&e.category===category&&['実施済','未実施'].includes(e.status))data.set(e.date,e.status==='実施済'?'達成':'未達成')}
+ const valid=[...data].filter(([date,v])=>date<=selected&&['達成','未達成'].includes(v));
+ const rates=[7,30,365].map(n=>{const sample=valid.filter(([date])=>date>=shift(selected,1-n));return sample.length?Math.round(100*sample.filter(x=>x[1]==='達成').length/sample.length)+'%':'—'});
+ let streak=0;for(let i=0;i<365;i++){const d=shift(selected,-i),v=data.get(d);if(v==='対象外'||(!v&&(!h.days.includes(String(dow(d)))||(h.type&&h.type!==typeOf(d)))))continue;if(v==='達成')streak++;else if(i||v==='未達成')break}
+ return `<p>${esc(h.name)}　${streak}回連続<small>　7日／30日／365日：${rates.join(' ／ ')}</small></p>`}).join('')}<small>達成・未達成の記録を分母に使用</small></section>`
+}
+function detailMetrics(){const r=reportRange(),groups=[{}, {}, {}],focus=r.logs.filter(l=>l.focus?.target),late=[];
+ for(const l of r.logs){for(const [i,key] of [names[dow(l.date)],typeOf(l.date),l.planStart?.slice(0,2)].entries())if(key)groups[i][key]=(groups[i][key]||0)+l.minutes;
+ const planned=new Date(l.date+'T'+l.planStart).getTime();if(Number.isFinite(planned)&&l.focus?.started)late.push(l.focus.started<=planned+59999)}
+ const chart=(data,i)=>`<details><summary>${['曜日別','日程タイプ別','時間帯別'][i]}の学習時間</summary>${Object.entries(data).map(([k,v])=>`<label>${esc(k)} · ${v}分<progress value="${v}" max="${Math.max(1,...Object.values(data))}"></progress></label>`).join('')||'データ不足'}</details>`;
+ const correct=r.logs.map(l=>l.accuracy).filter(Number.isFinite),avg=a=>a.length?Math.round(a.reduce((x,y)=>x+Number(y),0)/a.length*100)+'%':'データ不足';
+ return `<section class="card"><h3>期間の傾向</h3>${groups.map(chart).join('')}<p>定刻開始 ${avg(late)} ／ 集中目標まで継続 ${avg(focus.map(l=>l.focus.elapsed>=l.focus.target*MIN))}</p><p>記録された正答率の平均 ${correct.length?Math.round(correct.reduce((a,b)=>a+b,0)/correct.length)+'%':'データ不足'}</p><details><summary>スマホ・疲労と同日の学習記録</summary>${Object.entries(r.notes).map(([d,v])=>{const logs=r.logs.filter(l=>l.date===d);return `<p>${esc(d)} · スマホ ${esc(v.phone||'未記録')} ／ 疲労 ${esc(v.fatigue||'未記録')} ／ 学習 ${logs.length?loggedMinutes(logs)+'分':'未記録'}</p>`}).join('')||'データ不足'}</details></section>`
+}
+function latePanel(slots){if(selected!==today()||state.timer)return '';const now=new Date(),clock=hh(now.getHours()*60+now.getMinutes());
+ const late=slots.find(s=>s.id&&s.start<clock&&studyProgress(selected,s,s.id,state.scheduleStatus?.[lessonStatusKey(selected,s)]).status==='予定');if(!late)return '';
+ return `<div class="notice">開始記録のない予定　${late.start}〜${late.end} <button onclick="showRecovery('${late.start}','${late.end<clock?late.end:clock}')">復帰案を確認</button></div>`}
+function showRecovery(start,end){const f=$('missStart');for(let n=f;n;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;f.value=start;$('missEnd').value=end;f.scrollIntoView({block:'center'})}
