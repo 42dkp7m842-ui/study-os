@@ -1,0 +1,14 @@
+name: Verify Study OS
+on: [pull_request, workflow_dispatch]
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: node verify-cycle.cjs
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+      - run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 &
+          node verify-browser.cjs

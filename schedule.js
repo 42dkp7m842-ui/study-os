@@ -68,7 +68,7 @@ function registerMissed(){
   const hits=e=>overlap(mins(start),mins(end),mins(e.start),mins(e.end));
   const previous=weekly(date);
   const study=previous.slots.filter(s=>s.date===date).reduce((n,s)=>n+overlap(mins(start),mins(end),s.start,s.end),0);
-  const others=dayItems(date).filter(e=>hits(e)&&!studyCategory(e.category)&&!['睡眠','仕事'].includes(e.category)&&e.status!=='実施済');
+  const others=dayItems(date).filter(e=>hits(e)&&!studyCategory(e.category)&&!e.fixed&&!['睡眠','仕事','入浴','デート','外出'].includes(e.category)&&e.status!=='実施済');
   if(!study&&!others.length)return alert('指定時間に振替対象の予定がありません。');
   const now=new Date(),clock=hh(now.getHours()*60+now.getMinutes());
   const resume=[date+' '+end,today()+' '+clock].sort().at(-1);
@@ -121,7 +121,7 @@ function registerMissed(){
       }
       messages.push('学習 '+study+'分を再計算'+(changes.length?' → '+changes.join('、'):'')+'。今週の未配分 '+fmt(w.uncovered));
     }
-    record.summary=messages.join(' ／ ');
+    state.recoveryUndo={before:original.agendaEdits||{},after:JSON.stringify(state.agendaEdits)};record.uncoveredBefore=previous.uncovered;record.uncoveredAfter=w.uncovered;record.before=previous.slots.map(s=>({...s}));record.after=w.slots.map(s=>({...s}));record.summary=messages.join(' ／ ');
     if(!confirm(record.summary+'。保存しますか？')||!save())state=original;
   }catch(err){state=original;throw err;}finally{weekCache.clear();render();}
 }

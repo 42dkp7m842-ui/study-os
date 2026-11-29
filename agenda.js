@@ -297,7 +297,7 @@ function timetableEntry(date,row,item){
     ? `editItem('${date}',${row.index})`
     : `editRecovery('${date}','${row.start}','${row.end}','${row.subject}')`;
   return `<div class="timetable-entry" data-status="${esc(status)}">
-    <button class="agenda-row secondary" data-category="${esc(row.category)}" onclick="${edit}">
+    <button draggable="${row.index>=0&&!lesson&&!item?.missed}" ondragstart="event.dataTransfer.setData('application/x-agenda',JSON.stringify(['${date}',${row.index}]))" oncontextmenu="event.preventDefault();this.click()" class="agenda-row secondary" data-category="${esc(row.category)}" onclick="${edit}">
       <b class="entry-time">${row.start}–${row.end}</b>
       <span class="entry-title">${esc(row.name)}</span>
       <small>${esc(row.category)} · ${esc(row.label)}${detail}</small>
@@ -360,10 +360,13 @@ function timetable(date,slots){
     rows.push({...slot,name:block?.custom&&block.category!=='学習予備'?block.name+'｜'+slot.title:slot.title,category:slot.subject,label:({required:'学習枠',buffer:'通常予備',emergency:'日曜緊急予備',available:'振替'})[slot.kind],index});
   }
   for(const [a,b] of gaps(rows.map(r=>[mins(r.start),mins(r.end)])))rows.push({start:hh(a),end:hh(b),name:'空き時間'});
-  return rows.sort((a,b)=>a.start.localeCompare(b.start)).map(row=>row.category
-    ? timetableEntry(date,row,items[row.index])
-    : `<p class="fine timetable-gap">${row.start}–${row.end} 空き時間</p>`
-  ).join('');
+  const active=[],done=[],now=new Date(),clock=hh(now.getHours()*60+now.getMinutes());let marked=false;
+  for(const row of rows.sort((a,b)=>a.start.localeCompare(b.start))){
+    if(date===today()&&!marked&&row.end>clock){active.push('<p class="now-line">現在 '+clock+'</p>');marked=true}
+    const html=row.category?timetableEntry(date,row,items[row.index]):`<p class="fine timetable-gap" ondragover="event.preventDefault()" ondrop="dropAgenda(event,'${date}','${row.start}')">${row.start}–${row.end} 空き時間</p>`;
+    (html.includes('data-status="実施済"')?done:active).push(html);
+  }
+  return active.join('')+(done.length?'<details><summary>完了済み '+done.length+'件</summary>'+done.join('')+'</details>':'');
 }
 function editRecovery(date,start,end,subject){
   editItem(date,null,{id:[date,'recovery',start,end,subject].join('/'),date,origin:date,start,end,name:subject,category:subject,fixed:true,recovery:{date,start,end}});
@@ -414,4 +417,14 @@ function syncStudyLogs(){
   }
   state.logs=manual.concat(automatic);
   weekCache.clear();
+}
+
+function dropAgenda(event,date,start){
+ event.preventDefault();let data;
+ try{data=JSON.parse(event.dataTransfer.getData('application/x-agenda'))}catch{return}
+ if(!Array.isArray(data)||!/^\d{4}-\d{2}-\d{2}$/.test(data[0])||!Number.isInteger(data[1]))return;
+ const item=dayItems(data[0])[data[1]];if(!item||item.missed)return;
+ const end=mins(start)+mins(item.end)-mins(item.start);if(end>1440)return alert('この日には収まりません');
+ editItem(data[0],data[1]);const f=document.querySelector('dialog[open] form').elements;
+ f.date.value=date;f.start.value=start;f.end.value=hh(end);f.date.onchange();
 }
