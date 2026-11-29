@@ -99,8 +99,6 @@ small,.muted,.fine,label,.footer,.metric small,.music-track small,.month-grid .c
 .tabs button[aria-current=page],.month-grid .recorded{background:var(--active-bg);color:var(--active-text)}
 .month-grid [aria-pressed=true]{outline:2px solid var(--link);outline-offset:-2px}
 main a:not(.music-track),.progress-row strong,.next-action h3{color:var(--link)}
-/* The primary button rule otherwise paints timetable titles green on every status. */
-.timetable-entry button.agenda-row:not(.secondary):not(.danger):not(.cal-day):not(nav button){background:transparent;color:var(--ink)}
 :root[data-theme=dark] .slot.done{background:#234637;color:#dcffe9}
 :root[data-theme=dark] .slot.conflict{background:#502e35;color:#ffe4e9}
 :root[data-theme=dark] :is(.slot.done,.slot.conflict) small{color:inherit}
