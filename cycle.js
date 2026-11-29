@@ -42,7 +42,7 @@ function insightsView(){
  if(insightsSection==='week')content=reviewView();
  else{
    const r=reportRange();
-   const controls=`<div class="card"><label>期間<select onchange="period=this.value;render()">${Object.entries({day:'日',week:'週',month:'月',year:'年'}).map(([k,v])=>`<option value="${k}" ${period===k?'selected':''}>${v}</option>`).join('')}</select></label><p>${r.start} 〜 ${r.end}</p></div>`;
+   const controls=`<div class="card"><label for="insightsPeriod">期間</label><select id="insightsPeriod" onchange="period=this.value;render()">${Object.entries({day:'日',week:'週',month:'月',year:'年'}).map(([k,v])=>`<option value="${k}" ${period===k?'selected':''}>${v}</option>`).join('')}</select><p>${r.start} 〜 ${r.end}</p></div>`;
    content=controls+(insightsSection==='trends'
      ?metricsPanel()+planRates()+detailMetrics()+analysisSupplement()+allocationStats()
      :reviewPeriod()+experimentView());
