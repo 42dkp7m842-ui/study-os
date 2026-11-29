@@ -10,4 +10,14 @@ run("state.timer={started:Date.now()-6*MIN,pausedMs:MIN,subject:'FAR',taskId:'te
 for(const n of [1,7,31]){const parts=run("structuredMessages(Array.from({length:"+n+"},(_,i)=>shift(selected,i)),planSlots(selected))");assert.ok(parts.every(p=>p.entry.length<=2000))}
 run("selected='2026-12-01';const exerciseItem=dayItems(selected).find(e=>e.category==='筋トレ');agendaWrite(()=>state.agendaEdits[exerciseItem.id]={...exerciseItem,deleted:true})");assert.ok(!env.dayItems('2026-12-01').some(e=>e.category==='筋トレ'));env.agendaUndo();assert.ok(env.dayItems('2026-12-01').some(e=>e.category==='筋トレ'));
 run("period='month'");assert.equal(env.reportRange().end,'2026-12-31');
+
+const d='2026-12-01';const original=env.dayItems(d).find(e=>e.category==='筋トレ');
+run("state.agendaEdits??={};state.agendaEdits["+JSON.stringify(original.id)+"]={..."+JSON.stringify(original)+",date:'2026-12-03',status:'実施済',actual:40,custom:true};selected='2026-12-03'");
+assert.ok(!env.dayItems(d).some(e=>e.id===original.id));assert.equal(env.exerciseStats(['2026-12-03']).minutes,40);
+assert.ok(env.habitChecks().includes('selected>達成'));assert.ok(env.weekly(d).sunUsed<=180);
+assert.equal(env.dayItems('2026-12-08').filter(e=>e.category==='筋トレ').length,1);
+assert.ok(!env.dayItems('2026-12-06').some(e=>e.category==='筋トレ'));
+for(const date of env.weekDays(d)){assert.ok(env.dayItems(date).filter(e=>e.category==='睡眠').reduce((v,e)=>v+env.mins(e.end)-env.mins(e.start),0)>=420)}
+console.log('PASS: move and origin suppression, next-week recurrence, exercise auto-status, reserve cap, sleep duration');
+
 (async()=>{const before=run('JSON.stringify(state)');await env.restore({files:[{text:async()=>'{bad'}]});assert.equal(run('JSON.stringify(state)'),before);await env.restore({files:[{text:async()=>before}]});assert.equal(db.get('study-os-local-v1-before-restore'),before);assert.equal(run("state.logs.find(l=>l.taskId==='test').minutes"),5);console.log('PASS: screens, timer, library, planner, exports, period, backup and restore')})().catch(e=>{console.error(e);process.exitCode=1});
