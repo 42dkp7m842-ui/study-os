@@ -121,7 +121,7 @@ function registerMissed(){
       }
       messages.push('学習 '+study+'分を再計算'+(changes.length?' → '+changes.join('、'):'')+'。今週の未配分 '+fmt(w.uncovered));
     }
-    state.recoveryUndo={before:original.agendaEdits||{},after:JSON.stringify(state.agendaEdits)};record.before=previous.slots.map(s=>({...s}));record.after=w.slots.map(s=>({...s}));record.summary=messages.join(' ／ ');
+    state.recoveryUndo={before:original.agendaEdits||{},after:JSON.stringify(state.agendaEdits)};record.uncoveredBefore=previous.uncovered;record.uncoveredAfter=w.uncovered;record.before=previous.slots.map(s=>({...s}));record.after=w.slots.map(s=>({...s}));record.summary=messages.join(' ／ ');
     if(!confirm(record.summary+'。保存しますか？')||!save())state=original;
   }catch(err){state=original;throw err;}finally{weekCache.clear();render();}
 }
