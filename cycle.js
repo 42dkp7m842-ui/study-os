@@ -1,8 +1,15 @@
-const sections={today:'Today',week:'Planner',tasks:'Learning',review:'Insights',more:'More'};
+const sections={today:'今日',week:'予定',tasks:'教材',review:'分析',more:'その他'};
+const tabIcons={
+ today:'M3 11l9-8 9 8 M5 10v11h5v-7h4v7h5V10',
+ week:'M4 6h16v15H4z M4 10h16 M8 3v5 M16 3v5 M8 14h2 M14 14h2',
+ tasks:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+ review:'M3 3v18h18 M7 17v-4 M12 17V9 M17 17V5',
+ more:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'
+};
 const parentTab={day:'week',calendar:'week',focus:'today',settings:'more',habits:'more',music:'more'};
 const positions={};
 const openPanels=new Map();
-function nav(){const active=parentTab[tab]||tab;$('tabs').innerHTML=Object.entries(sections).map(([id,name])=>`<button aria-current="${active===id?'page':'false'}" onclick="go('${id}')">${name}</button>`).join('')}
+function nav(){const active=parentTab[tab]||tab;$('tabs').innerHTML=Object.entries(sections).map(([id,name])=>`<button aria-current="${active===id?'page':'false'}" onclick="go('${id}')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${tabIcons[id]}"/></svg>${name}</button>`).join('')}
 function go(id){positions[tab]=window.scrollY;
  const panels=()=>Array.from(document.querySelectorAll?.('#app details')||[]);
  const panelName=d=>d.querySelector('summary')?.textContent;
@@ -17,7 +24,7 @@ function stopTimer(){const t=state.timer;if(!t)return;const ms=elapsed(t),n=Math
 function clock(ms){const s=Math.floor(Math.max(0,ms)/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function focusClock(){const t=state.timer;return t?clock(elapsed(t))+' 経過'+(t.target?' ／ 残り '+clock(t.target*MIN-elapsed(t)):''):clock((state.breakUntil||0)-Date.now())}
 function focusView(){const t=state.timer;return `<h2>Focus</h2><section class="card"><h3>${esc(t?.title||state.focusDraft?.title||'集中セッション')}</h3>${t?`<strong id="focusClock">${focusClock()}</strong><p>${t.pausedAt?'一時停止中':'計測中'}</p><label>メモ<textarea onchange="state.timer.note=this.value;save()">${esc(t.note||'')}</textarea></label><div class="actions"><button onclick="pauseFocus()">${t.pausedAt?'再開':'一時停止'}</button><button onclick="stopTimer()">終了して記録</button></div>`:state.focusDraft?`<div class="actions">${[5,25,50,90].map(n=>`<button onclick="$('duration').value=${n}">${n}分</button>`).join('')}</div><label>集中時間（分）<input id="duration" type="number" value="25"></label><label><input type="checkbox" id="ready">教材を準備した</label><label><input type="checkbox" id="phone">スマホを隔離した</label><button onclick="beginFocus()">計測開始</button>`:`${button('today','今日の教材へ')}<button onclick="mutate(()=>state.breakUntil=Date.now()+5*MIN)">5分休憩</button><strong id="focusClock">${focusClock()}</strong>`}</section>${button('music','音楽')}`}
-function moreView(){return `<h2>More</h2><div class="card actions">${button('music','音楽')}${button('habits','習慣・ルール')}${button('settings','設定・バックアップ')}</div><section class="card"><h3>関連アプリ</h3>${[['uscpa-wordlab','USCPA Word Lab'],['uscpa-knowledge-lab','USCPA Knowledge Lab'],['kokucho-knowledge-lab','国税徴収法 Knowledge Lab']].map(([url,name])=>`<p><a href="https://42dkp7m842-ui.github.io/${url}/" target="_blank" rel="noopener">${name}</a></p>`).join('')}</section>`}
+function moreView(){return `<h2>その他</h2><div class="card actions">${button('music','音楽')}${button('habits','習慣・ルール')}${button('settings','設定・バックアップ')}</div>`}
 const defaults=['予定時刻に起床','スマホ使用制限','必須学習完了','筋トレ','有酸素運動','翌日の予定確認','7時間の睡眠','学習環境の準備'].map((name,i)=>({id:'h'+i,name,days:i===3?'256':i===4?'13':'0123456',type:''}));
 function habitList(){return state.habits||defaults}
 function editHabit(i){const h=habitList()[i],name=prompt('習慣名',h?.name||'');if(!name)return;const days=prompt('曜日（日0〜土6）',h?.days||'0123456');if(!/^[0-6]+$/.test(days||''))return;const type=prompt('日程タイプ office / remote など（全日程は空欄）',h?.type||'');if(type===null)return;mutate(()=>{state.habits=habitList().slice();state.habits[i]={id:h?.id||uid(),name,days,type}})}
@@ -73,8 +80,6 @@ function checkBackup(data){
  for(const h of data.habits||[])if(typeof h.days!=='string'||typeof h.name!=='string')throw Error('習慣の形式が不正です');
  if(data.timer!=null&&(!object(data.timer)||!Number.isFinite(data.timer.started)))throw Error('タイマーの形式が不正です');
 }
-function relatedExtra(){return `<details class="card"><summary>その他の関連アプリ</summary>${(state.extraLinks||[]).filter(l=>typeof l.url==='string'&&l.url.startsWith('https://')).map(l=>`<p><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)}</a></p>`).join('')}<button onclick="registerRelated()">追加</button></details>`}
-function registerRelated(){const name=prompt('アプリ名');if(!name)return;const raw=prompt('公開URL');try{const url=new URL(raw);if(url.protocol!=='https:')throw Error();mutate(()=>(state.extraLinks??=[]).push({name,url:url.href}))}catch{alert('https のURLを指定してください')}}
 function analysisSupplement(){
  const r=reportRange(),weeks=[];for(let i=3;i>=0;i--){const end=shift(r.end,-7*i),start=shift(end,-6),rows=state.logs.filter(l=>l.date>=start&&l.date<=end);weeks.push(rows.length?loggedMinutes(rows):null)}
  const valid=weeks.filter(n=>n!==null);const recoveries=(state.missedTimes||[]).filter(x=>x.date>=r.start&&x.date<=r.end);
