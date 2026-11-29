@@ -86,7 +86,7 @@ function weeklyRecovery(cap, sun, sunParts, carry) {
   const reports=(state.missedTimes||[]).filter(r=>r.date<=sun&&r.resume.slice(0,10)>=cap[0].date);
   const cutoff=reports.map(r=>r.resume).sort().at(-1)||'';
   function eligible(date,parts){
-    if(date<cutoff.slice(0,10))return [];
+    if(typeOf(date)==='off'||date<cutoff.slice(0,10))return [];
     const floor=date===cutoff.slice(0,10)?mins(cutoff.slice(11)):0;
     return parts.map(([a,b])=>[Math.max(floor,a),b]).filter(([a,b])=>a<b);
   }
@@ -111,7 +111,7 @@ function weeklyRecovery(cap, sun, sunParts, carry) {
   let availableUsed=0, bufferUsed=0;
   let priorSunday=0;
   const earlier=reports.at(-1)?.earlierSlots||[];
-  for(const slot of earlier.filter(s=>s.date>=cap[0].date&&s.date<=sun)){
+  for(const slot of earlier.filter(s=>s.date>=cap[0].date&&s.date<=sun&&typeOf(s.date)!=='off')){
     const need=lost.find(n=>n.subject===slot.subject);
     if(!need?.minutes)continue;
     const occupied=slots.filter(s=>s.date===slot.date).map(s=>[s.start,s.end]);
