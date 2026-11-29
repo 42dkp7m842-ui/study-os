@@ -90,3 +90,24 @@ function paceDetail(){const date=today(),tasks=state.tasks.filter(t=>t.subject==
  const remaining=tasks.filter(t=>t.status!=='done').reduce((n,t)=>n+Math.max(0,t.minutes*ratio-logs.filter(l=>l.taskId===t.id).reduce((s,l)=>s+l.minutes,0)),0);
  const days=examDays(state.settings.farExam);
  return `<p>残り必要時間の推定 ${fmt(Math.round(remaining))} ／ 必要な週間ペース ${days?Math.ceil(remaining*7/days/60*10)/10+'時間':'期限を確認'}</p><small>${completed.length?'実測のある完了教材 '+completed.length+'件の実測／見積比で補正':'実測のある完了教材が不足。登録済みの見積もりを使用'}</small>`}
+function capturePlan(date){
+ if(date!==today())return;
+ const byTask=planSlots(date).filter(s=>s.date===date&&s.kind==='required').map(s=>({id:s.id,subject:s.subject,start:s.start,end:s.end}));
+ for(const e of dayItems(date).filter(e=>accountingSubjects.includes(e.category)))byTask.push({id:e.category==='簿記論'?'studying-boki':'studying-zai',subject:e.category,start:e.start,end:e.end});
+ const record={type:typeOf(date),tasks:byTask};const previous=state.dailyPlans?.[date];
+ if(previous&&JSON.stringify(previous.current)===JSON.stringify(record))return;
+ state.dailyPlans??={};state.dailyPlans[date]={original:previous?.original||record,current:record};
+ try{localStorage.setItem(KEY,JSON.stringify(state))}catch{if(previous)state.dailyPlans[date]=previous;else delete state.dailyPlans[date]}
+}
+function planRates(){
+ const r=reportRange(),groups=[{}, {}, {}];let total=0,actual=0;
+ const bump=(map,k,plan,done)=>{map[k]??=[0,0];map[k][0]+=plan;map[k][1]+=done};
+ for(const [date,p] of Object.entries(state.dailyPlans||{})){
+ if(date<r.start||date>r.end)continue;
+ for(const t of p.original.tasks){const plan=mins(t.end)-mins(t.start);
+ const measured=r.logs.filter(l=>l.date===date&&l.taskId===t.id&&l.planStart===t.start).reduce((n,l)=>n+l.minutes,0);
+ const done=Math.min(plan,measured);total+=plan;actual+=done;
+ [names[dow(date)],p.original.type,t.start.slice(0,2)+'時台'].forEach((key,i)=>bump(groups[i],key,plan,done))}
+ }
+ return `<details class="card"><summary>当初の必須枠に対する達成率</summary><p>${total?Math.round(100*actual/total)+'%':'計画履歴が不足しています'}</p><small>当日の画面を開いた時点で保存した必須枠と、その枠に結び付く学習実績を比較します。</small>${groups.map((g,i)=>`<h3>${['曜日別','日程タイプ別','時間帯別'][i]}</h3>${Object.entries(g).map(([k,[p,a]])=>`<p>${esc(k)}　${Math.round(a*100/p)}%（${a}／${p}分）</p>`).join('')}`).join('')}</details>`
+}
