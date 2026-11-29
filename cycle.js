@@ -21,7 +21,7 @@ function habitChecks(){return `<details class="card"><summary>習慣チェック
 function dailyReview(){return `<details class="card"><summary>朝・夜のレビュー</summary>${[['first','朝 · 最初の行動'],['phone','スマホ使用時間（分）'],['fatigue','疲労度（1〜5）'],['reason','未達の理由'],['next','明日の教材・予想される障害']].map(([k,label])=>`<label>${label}<input value="${esc(state.dayNotes?.[selected]?.[k]||'')}" onchange="state.dayNotes??={};(state.dayNotes[selected]??={})['${k}']=this.value;save()"></label>`).join('')}</details>`}
 function plannerSwitch(){return `<div class="actions">${button('day','日')}${button('week','週')}${button('calendar','月')}<button onclick="editItem(selected,null)">予定を追加</button></div>`}
 let period='week';
-function reportRange(){const start=period==='day'?selected:period==='week'?weekStart(selected):selected.slice(0,period==='month'?7:4)+(period==='month'?'-01':'-01-01');const end=period==='day'?start:period==='week'?shift(start,6):period==='year'?start.slice(0,4)+'-12-31':iso(new Date(+start.slice(0,4),+start.slice(5,7),0));return {start,end,logs:state.logs.filter(l=>l.date>=start&&l.date<=end),notes:Object.fromEntries(Object.entries(state.dayNotes||{}).filter(([d])=>d>=start&&d<=end)),experiments:state.experiments||[]}}
+function reportRange(){const start=period==='day'?selected:period==='week'?weekStart(selected):selected.slice(0,period==='month'?7:4)+(period==='month'?'-01':'-01-01');const end=period==='day'?start:period==='week'?shift(start,6):period==='year'?start.slice(0,4)+'-12-31':iso(new Date(+start.slice(0,4),+start.slice(5,7),0));return {start,end,logs:state.logs.filter(l=>l.date>=start&&l.date<=end),periodReview:state.periodReviews?.[period+'/'+start]||{},aiHistory:(state.periodAI||[]).filter(e=>e.key===period+'/'+start),notes:Object.fromEntries(Object.entries(state.dayNotes||{}).filter(([d])=>d>=start&&d<=end)),experiments:state.experiments||[]}}
 function metricsPanel(){const r=reportRange(),subjects={},days={},delays=[],sessions=r.logs.filter(l=>l.focus);
  for(const l of r.logs){subjects[l.subject]=(subjects[l.subject]||0)+l.minutes;days[l.date]=(days[l.date]||0)+l.minutes}
  for(const l of sessions){const planned=new Date(l.date+'T'+l.planStart).getTime();if(Number.isFinite(planned))delays.push(Math.max(0,(l.focus.started-planned)/MIN))}
@@ -59,3 +59,19 @@ function latePanel(slots){if(selected!==today()||state.timer)return '';const now
  const late=slots.find(s=>s.id&&s.start<clock&&studyProgress(selected,s,s.id,state.scheduleStatus?.[lessonStatusKey(selected,s)]).status==='予定');if(!late)return '';
  return `<div class="notice">開始記録のない予定　${late.start}〜${late.end} <button onclick="showRecovery('${late.start}','${late.end<clock?late.end:clock}')">復帰案を確認</button></div>`}
 function showRecovery(start,end){const f=$('missStart');for(let n=f;n;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;f.value=start;$('missEnd').value=end;f.scrollIntoView({block:'center'})}
+function checkBackup(data){
+ const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+ if(!object(data)||!object(data.settings)||!object(data.days))throw Error('設定・日付情報が不正です');
+ for(const key of ['tasks','logs','reviews','events','missedTimes','habits','experiments','periodAI'])if(data[key]!=null&&(!Array.isArray(data[key])||!data[key].every(object)))throw Error(key+' の形式を確認してください');
+ for(const key of ['agendaEdits','scheduleStatus','habitMarks','dayNotes','phoneLimits','periodReviews'])if(data[key]!=null&&!object(data[key]))throw Error(key+' の形式を確認してください');
+ if(data.settings.officeDays&&!Array.isArray(data.settings.officeDays))throw Error('出社曜日が不正です');
+ for(const h of data.habits||[])if(typeof h.days!=='string'||typeof h.name!=='string')throw Error('習慣の形式が不正です');
+ if(data.timer!=null&&(!object(data.timer)||!Number.isFinite(data.timer.started)))throw Error('タイマーの形式が不正です');
+}
+function relatedExtra(){return `<details class="card"><summary>その他の関連アプリ</summary>${(state.extraLinks||[]).filter(l=>typeof l.url==='string'&&l.url.startsWith('https://')).map(l=>`<p><a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)}</a></p>`).join('')}<button onclick="registerRelated()">追加</button></details>`}
+function registerRelated(){const name=prompt('アプリ名');if(!name)return;const raw=prompt('公開URL');try{const url=new URL(raw);if(url.protocol!=='https:')throw Error();mutate(()=>(state.extraLinks??=[]).push({name,url:url.href}))}catch{alert('https のURLを指定してください')}}
+function analysisSupplement(){
+ const r=reportRange(),weeks=[];for(let i=3;i>=0;i--){const end=shift(r.end,-7*i),start=shift(end,-6),rows=state.logs.filter(l=>l.date>=start&&l.date<=end);weeks.push(rows.length?loggedMinutes(rows):null)}
+ const valid=weeks.filter(n=>n!==null);const recoveries=(state.missedTimes||[]).filter(x=>x.date>=r.start&&x.date<=r.end);
+ return `<details class="card"><summary>4週間の記録・計画復帰</summary><p>${weeks.map(n=>n===null?'未記録':fmt(n)).join(' ／ ')}</p><p>4週間移動平均：${valid.length===4?fmt(Math.round(valid.reduce((a,b)=>a+b,0)/4)):'データ不足'}</p>${recoveries.map(x=>`<p>${esc(x.date)} · ${esc(x.summary||'振替記録')}</p>`).join('')||'振替記録なし'}</details>`
+}
