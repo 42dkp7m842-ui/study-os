@@ -2,7 +2,7 @@ const dayLabels={start:'学習開始日',office:'出社',remote:'リモート',s
 Object.assign(dayLabels,{sundayStudy:'日曜学習',other:'その他'});
 function blocks(date){return studyBlocks(date);}
 function movementPanel(date){return '<details class="move-panel"><summary>利用可能な学習枠を登録</summary>'+availableTimePanel(date)+'</details>';}
-function changeDayType(type){mutate(()=>{state.days[selected]??={};state.days[selected].type=type;});}
+function changeDayType(type,date=selected){mutate(()=>{state.days[date]??={};state.days[date].type=type;});}
 function availableTimes(date) {
   return state.days[date]?.availableTimes || [];
 }

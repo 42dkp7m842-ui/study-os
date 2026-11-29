@@ -59,14 +59,43 @@ function savePrepNote(date,input){
 }
 function tomorrowPrep(){
  const date=shift(today(),1),type=typeOf(date),items=dayItems(date);
- const study=planSlots(date).filter(s=>s.date===date).map(s=>({start:s.start,name:s.title}))
+ const lessons=planSlots(date).filter(s=>s.date===date);
+ const study=lessons.map(s=>({start:s.start,name:s.title}))
    .concat(items.filter(e=>accountingSubjects.includes(e.category))).sort((a,b)=>a.start.localeCompare(b.start));
  const sport=items.filter(e=>exercise(e.category));
+ const confirmed=state.days[date]?.nightPlan;
+ const reviewed=confirmed===nightPlanKey(date,items,lessons);
  return `<section class="card"><h3>明日の準備</h3><p>${date}（${names[dow(date)]}） · ${esc(dayLabels[type]||type)}</p>
  <p><b>最初の学習</b><br>${study.length?esc(study[0].start+'　'+study[0].name):'学習予定なし'}</p>
  <p><b>運動</b><br>${sport.length?sport.map(e=>esc(e.start+'　'+e.name)).join('<br>'):'運動予定なし'}</p>
  <label>明日の教材・予想される障害<input value="${esc(state.dayNotes?.[today()]?.next||'')}" onchange="savePrepNote('${today()}',this)"></label>
+ <label>明日の日程タイプ<select onchange="changeDayType(this.value,'${date}')">${Object.entries(dayLabels).filter(([key])=>key!=='start'||date===PLAN_START).map(([key,label])=>`<option value="${key}" ${key===type?'selected':''}>${label}</option>`).join('')}</select></label>
+ <h3>明日の予定を編集</h3>${nightRows(date,items,lessons)}
+ <div class="actions"><button class="secondary" onclick="editItem('${date}')">明日に予定を追加</button>${state.agendaUndo!=null?'<button class="secondary" onclick="agendaUndo()">直前の予定編集を取消</button>':''}</div>
+ <p role="status">${reviewed?'明日の計画を確認済み':confirmed?'予定が変わりました。もう一度確認してください。':'明日の計画は未確認です'}</p>
+ <button ${reviewed?'disabled':''} onclick="confirmNightPlan('${date}')">明日の計画を確認した</button>
  <button class="secondary" onclick="selected='${date}';go('day')">明日の時間割を開く</button></section>`;
+}
+function nightRows(date,items,lessons){
+ const rows=items.map((item,i)=>({start:item.start,end:item.end,title:item.name,action:`editItem('${date}',${i})`,lessons:[]}));
+ for(const slot of lessons){
+   const index=items.findIndex(e=>studyCategory(e.category)&&e.start<=slot.start&&slot.end<=e.end);
+   if(index>=0)rows[index].lessons.push(slot);
+   else rows.push({start:slot.start,end:slot.end,title:slot.title,action:`editRecovery('${date}','${slot.start}','${slot.end}','${slot.subject}')`,lessons:[]});
+ }
+ return rows.sort((a,b)=>a.start.localeCompare(b.start)).map(r=>`<button class="agenda-row secondary" onclick="${esc(r.action)}"><b>${esc(r.start)}–${esc(r.end)}</b>　${esc(r.title)}${r.lessons.map(s=>`<small>${esc(s.start)}　${esc(s.title)}</small>`).join('')}</button>`).join('');
+}
+function nightPlanKey(date,items,lessons){
+ return JSON.stringify([typeOf(date),items.map(e=>[e.id,e.start,e.end,e.name,e.category,e.memo,e.fixed]),lessons.map(s=>[s.start,s.end,s.title])]);
+}
+function confirmNightPlan(date){
+ if(date!==shift(today(),1)){render();return}
+ const key=nightPlanKey(date,dayItems(date),planSlots(date).filter(s=>s.date===date));
+ mutate(()=>{(state.days[date]??={}).nightPlan=key;});
+}
+function nightNote(date){
+ const note=state.dayNotes?.[shift(date,-1)]?.next;
+ return note?`<p><b>前夜のメモ</b><br>${esc(note)}</p>`:'';
 }
 function metricsPanel(){const r=reportRange(),subjects={},days={},delays=[],sessions=r.logs.filter(l=>l.focus);
  for(const l of r.logs){subjects[l.subject]=(subjects[l.subject]||0)+l.minutes;days[l.date]=(days[l.date]||0)+l.minutes}
@@ -80,7 +109,7 @@ function finishExperiment(i){const result=prompt('改善後の実績と検証結
 function pacePanel(){const logs=state.logs.filter(l=>l.subject==='FAR'&&l.date>=shift(today(),-27)&&l.date<=today());const pace=loggedMinutes(logs)/4,remaining=state.tasks.filter(t=>t.subject==='FAR'&&t.status!=='done').reduce((n,t)=>n+t.minutes,0);return `<section class="card"><h3>FAR 教材の進捗予測</h3>${paceDetail()}<p>残教材 ${fmt(remaining)} ／ 直近4週間の記録 ${pace?fmt(Math.round(pace))+'／週':'データ不足'}</p>${pace?`<p>同じペースでの完了見込み ${shift(today(),Math.ceil(remaining*7/pace))}</p>`:''}</section>`}
 function undoRecovery(){const u=state.recoveryUndo;if(!u)return;if(JSON.stringify(state.agendaEdits)!==u.after)return alert('振替後に予定が編集されています。個別編集で調整してください');if(confirm('直前の振替を取り消しますか？'))mutate(()=>{state.agendaEdits=u.before;state.missedTimes.pop();delete state.recoveryUndo})}
 function requiredDone(date){const slots=planSlots(date).filter(s=>s.date===date&&s.kind==='required');const results=slots.map(s=>studyProgress(date,s,s.id,state.scheduleStatus?.[lessonStatusKey(date,s)]).status==='実施済');for(const e of dayItems(date).filter(e=>accountingSubjects.includes(e.category)))results.push(studyProgress(date,e,e.category==='簿記論'?'studying-boki':'studying-zai',e.status).status==='実施済');return results.length?results.every(Boolean):null}
-function phonePanel(){const type=typeOf(selected);return `<details class="card"><summary>スマホ制限（AppBlock）</summary><p>${accessRule()}</p><label>解禁条件<select onchange="mutate(()=>state.settings.unlockRule=this.value)"><option value="required">必須タスク完了</option><option value="review" ${state.settings.unlockRule==='review'?'selected':''}>必須タスク完了＋翌日の確認</option></select></label><label>この日程タイプの上限（分）<input type="number" min="0" value="${esc(state.phoneLimits?.[type]??'')}" onchange="if(this.validity.valid){(state.phoneLimits??={})[typeOf(selected)]=this.value;save()}"></label><p class="muted">ブロックする時間帯はAppBlockで設定します。</p><a href="https://appblock.app/" target="_blank" rel="noopener">AppBlockの公式サイト</a></details>`}
+function phonePanel(){return '<div class="card"><a class="app-launch" href="shortcuts://run-shortcut?name=StudyOS-AppBlock">AppBlockを開く</a></div>'}
 function reviewPeriod(){const key=period+'/'+reportRange().start;return `<details class="card"><summary>期間レビュー</summary>${['計画と実績','未達原因','前回の改善策の結果','次の改善策'].map((s,i)=>`<label>${s}<textarea onchange="state.periodReviews??={};(state.periodReviews['${key}']??={})[${i}]=this.value;save()">${esc(state.periodReviews?.[key]?.[i]||'')}</textarea></label>`).join('')}<label>ChatGPT分析結果<textarea id="analysisJSON"></textarea></label><button onclick="importAnalysis()">分析を保存</button>${(state.periodAI||[]).filter(e=>e.key===key).map(e=>`<details><summary>${esc(e.analysis.summary)}</summary>${Object.values(e.analysis).map(v=>`<p>${esc(v)}</p>`).join('')}<button onclick="useAnalysis('${e.id}')">改善実験へ</button></details>`).join('')}</details>`}
 function importAnalysis(){try{const json=JSON.parse($('analysisJSON').value.trim().replace(/^```(?:json)?\s*|\s*```$/g,''));const analysis={};for(const k of ['summary','cause','action','measure']){if(typeof json[k]!=='string'||!json[k].trim())throw Error();analysis[k]=json[k]}mutate(()=>(state.periodAI??=[]).push({id:uid(),key:period+'/'+reportRange().start,analysis}))}catch{alert('summary・cause・action・measure を含むJSONを指定してください')}}
 function useAnalysis(id){if((state.experiments||[]).filter(e=>!e.result).length>=2)return alert('実施中は2件までです');const a=state.periodAI?.find(e=>e.id===id)?.analysis;if(a)mutate(()=>(state.experiments??=[]).push({date:today(),action:a.action,measure:a.measure,cause:a.cause,before:a.summary}))}
@@ -119,7 +148,7 @@ function analysisSupplement(){
  const valid=weeks.filter(n=>n!==null);const recoveries=(state.missedTimes||[]).filter(x=>x.date>=r.start&&x.date<=r.end);
  return `<details class="card"><summary>4週間の記録・計画復帰</summary><p>${weeks.map(n=>n===null?'未記録':fmt(n)).join(' ／ ')}</p><p>4週間移動平均：${valid.length===4?fmt(Math.round(valid.reduce((a,b)=>a+b,0)/4)):'データ不足'}</p>${recoveries.map(x=>`<p>${esc(x.date)} · ${esc(x.summary||'振替記録')}</p>`).join('')||'振替記録なし'}</details>`
 }
-function accessRule(){const condition=state.settings.unlockRule||'required';const required=requiredDone(selected);if(required===null)return '必須予定なし';if(!required)return '必須タスク完了後に娯楽解禁';return condition==='review'&&!state.dayNotes?.[selected]?.next?'翌日の確認後に娯楽解禁':'娯楽解禁'}
+
 function allocationStats(){const r=reportRange(),snapshots=(state.missedTimes||[]).filter(x=>x.date>=r.start&&x.date<=r.end&&Number.isFinite(x.uncoveredAfter));const lost=snapshots.reduce((n,x)=>n+x.study,0),recovered=snapshots.reduce((n,x)=>n+Math.max(0,x.study-Math.max(0,x.uncoveredAfter-x.uncoveredBefore)),0);
  return `<section class="card"><h3>復帰案の再配分率</h3><p>${lost?Math.round(100*recovered/lost)+'%（'+recovered+'／'+lost+'分）':'振替前後を比較できる学習記録なし'}</p><small>振替確定時に週間内で割り当てられた割合</small></section>`}
 function milestonePanel(){const active=state.tasks.filter(t=>t.status!=='done'&&t.milestone).sort((a,b)=>a.milestone.localeCompare(b.milestone));return `<details class="card"><summary>教材マイルストーン</summary>${active.map(t=>`<p>${esc(t.milestone)} · ${esc(t.subject)} ／ ${esc(t.path||t.name)} · ${esc(t.priority||'普通')}</p>`).join('')||'教材の編集画面から日付を設定できます。'}</details>`}
