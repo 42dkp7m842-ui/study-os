@@ -66,3 +66,5 @@ nav.tabs {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:
 .tabs button[aria-current="page"] {background:#dfefe9;color:#125349}
 .tabs button {white-space:nowrap;letter-spacing:-.035em}
 @media(min-width:700px){nav.tabs {max-width:840px;margin-inline:auto;border:1px solid #d6e2dd;border-radius:18px 18px 0 0;padding-inline:10px}}
+
+nav.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}.tabs button{font-size:.85rem}#focusClock{display:block;font-size:1.8rem;font-variant-numeric:tabular-nums}.next-action,header,.music-head{background-image:none}@media(prefers-color-scheme:dark){:root{color-scheme:dark}body{background:#131c21;color:#edf2f1}.card,.agenda-dialog,nav.tabs,.music-track{background:#222d33;color:#edf2f1}.metric,.slot,input,select,textarea,.next-action{background:#2d393f;color:#edf2f1}.muted,.fine,label,.metric small,.next-action h3{color:#c2d1cb}.tabs button{color:#b9c9c2}.tabs button[aria-current=page]{color:#e9fff4;background:#315648}}
