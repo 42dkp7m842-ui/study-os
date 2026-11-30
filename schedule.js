@@ -60,6 +60,19 @@ function movableMissed(date,start,end){
     return !e.fixed||automatic;
   });
 }
+function pendingRecovery(date,items){
+  const notices=[];
+  for(const [index,r] of (state.missedTimes||[]).entries()){
+    if(r.date!==date)continue;
+    const movable=movableMissed(date,r.start,r.end);
+    const overlaps=items.filter(e=>accountingSubjects.includes(e.category)&&e.start<r.end&&e.end>r.start&&!['実施済','一部実施'].includes(e.status)&&!movable.some(m=>m.id===e.id));
+    if(!movable.length&&!overlaps.length)continue;
+    notices.push(`<section class="notice"><b>${esc(r.start)}〜${esc(r.end)} の登録時間に予定が残っています</b>
+      ${movable.length?`<p>${movable.map(e=>esc(e.start+' '+e.name)).join('、')}</p><button onclick="registerMissed(${index})">振替先を確認して移動</button>`:''}
+      ${overlaps.map(e=>`<p>${esc(e.start+' '+e.name)} <button class="secondary" onclick="editItem('${date}',${items.indexOf(e)})">個別予定を確認</button></p>`).join('')}</section>`);
+  }
+  return notices.join('');
+}
 function missedPanel(date){
   const records=(state.missedTimes||[]).filter(r=>r.date===date);
   const rows=records.map(r=>`<div class="line"><b>${esc(r.start)}〜${esc(r.end)}</b> ${esc(r.name||r.reason||'未実行時間')}<small>${esc(r.summary)}</small>${movableMissed(date,r.start,r.end).length?`<button onclick="registerMissed(${state.missedTimes.indexOf(r)})">残っている予定を再調整</button>`:''}</div>`).join('');
@@ -71,7 +84,7 @@ function missedPanel(date){
 }
 function registerMissed(index){
   const existing=Number.isInteger(index)?state.missedTimes?.[index]:null;
-  const date=selected,start=existing?.start||$('missStart').value,end=existing?.end||$('missEnd').value;
+  const date=existing?.date||selected,start=existing?.start||$('missStart').value,end=existing?.end||$('missEnd').value;
   if(!start||!end||start>=end)return alert('開始・終了時刻を確認してください。');
   const records=state.missedTimes||[];
   if(!existing&&records.some(r=>r.date===date&&r.start<end&&r.end>start))return alert('登録済みの未実行時間と重なっています。');

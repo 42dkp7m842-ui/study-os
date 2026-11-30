@@ -7,6 +7,16 @@ const assert=require('node:assert/strict');
  const ctx=await browser.newContext({viewport:{width,height:850},colorScheme:width===375?'light':'dark'});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8080/');await page.locator('nav button').first().waitFor();
+ await page.clock.setFixedTime(new Date('2026-11-30T11:26:00'));
+ await page.evaluate(()=>{const d=today();state.days[d]={type:'office'};state.missedTimes=[{date:d,start:'06:00',end:'09:30',reason:'睡眠・移動',resume:d+' 10:57',study:60,summary:'',earlierSlots:[]}];save();});
+ await page.reload();
+ const move=page.getByRole('button',{name:'振替先を確認して移動'});
+ assert.ok(await move.isVisible());
+ page.once('dialog',d=>d.accept());
+ await move.click();
+ assert.equal(await move.count(),0);
+ await page.reload();
+ assert.equal(await page.evaluate(()=>dayItems(today()).find(e=>e.category==='簿記論').start),'18:00');
  for(const name of ['予定','教材','分析','その他','今日']){await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();assert.ok(await page.locator('main').innerText());}
  await page.getByRole('button',{name:'分析',exact:true}).click();
  assert.ok(await page.getByRole('heading',{name:'週次レビュー',exact:true}).isVisible());
