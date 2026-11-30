@@ -368,7 +368,7 @@ function saveTimetableStatus(field){
 function timetable(date,slots){
   const items=dayItems(date);
   const rows=items.flatMap((e,i)=>{
-    if(studyCategory(e.category)&&e.category!=='学習予備')return [];
+    if(e.missed||(studyCategory(e.category)&&e.category!=='学習予備'))return [];
     const parts=e.category==='学習予備'?gaps([...fixedParts(date),...slots.filter(s=>s.date===date).map(s=>[mins(s.start),mins(s.end)])],mins(e.start),mins(e.end)):[[mins(e.start),mins(e.end)]];
     return parts.map(([a,b])=>({start:hh(a),end:hh(b),name:e.name,category:e.category,label:e.fixed?'固定':'固定解除',index:i}));
   });
@@ -377,14 +377,14 @@ function timetable(date,slots){
     const block=items[index];
     rows.push({...slot,name:block?.custom&&block.category!=='学習予備'?block.name+'｜'+slot.title:slot.title,category:slot.subject,label:({required:'学習枠',buffer:'通常予備',emergency:'日曜緊急予備',available:'振替'})[slot.kind],index});
   }
-  for(const [a,b] of gaps(rows.map(r=>[mins(r.start),mins(r.end)])))rows.push({start:hh(a),end:hh(b),name:'空き時間'});
+  for(const [a,b] of gaps(rows.map(r=>[mins(r.start),mins(r.end)]).concat(items.filter(e=>e.missed).map(e=>[mins(e.start),mins(e.end)]))))rows.push({start:hh(a),end:hh(b),name:'空き時間'});
   const active=[],done=[],now=new Date(),clock=hh(now.getHours()*60+now.getMinutes());let marked=false;
   for(const row of rows.sort((a,b)=>a.start.localeCompare(b.start))){
     if(date===today()&&!marked&&row.end>clock){active.push('<p class="now-line">現在 '+clock+'</p>');marked=true}
     const html=row.category?timetableEntry(date,row,items[row.index]):`<p class="fine timetable-gap" ondragover="event.preventDefault()" ondrop="dropAgenda(event,'${date}','${row.start}')">${row.start}–${row.end} 空き時間</p>`;
     (html.includes('data-status="実施済"')?done:active).push(html);
   }
-  return active.join('')+(done.length?'<details><summary>完了済み '+done.length+'件</summary>'+done.join('')+'</details>':'');
+  return recoveryNotice(date)+active.join('')+(done.length?'<details><summary>完了済み '+done.length+'件</summary>'+done.join('')+'</details>':'');
 }
 function editRecovery(date,start,end,subject){
   editItem(date,null,{id:[date,'recovery',start,end,subject].join('/'),date,origin:date,start,end,name:subject,category:subject,fixed:true,recovery:{date,start,end}});

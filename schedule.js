@@ -55,7 +55,7 @@ function movableMissed(date,start,end){
   return dayItems(date).filter(e=>{
     if(e.start>=end||e.end<=start||e.missed||studyCategory(e.category)||['実施済','一部実施'].includes(e.status))return false;
     if(['睡眠','仕事','入浴','デート','外出'].includes(e.category))return false;
-    const automatic=!e.custom&&!e.manual&&(e.id===date+'/bookkeeping'||e.id===date+'/sport');
+    const automatic=!e.manual&&((e.id===date+'/bookkeeping'&&e.category==='簿記論')||(e.id===date+'/sport'&&exercise(e.category)));
     if(accountingSubjects.includes(e.category)&&state.logs.some(l=>l.date===date&&l.planStart===e.start&&l.subject===e.category&&l.minutes>0))return false;
     return !e.fixed||automatic;
   });
@@ -69,7 +69,17 @@ function missedPanel(date){
     <label>この時間に入っていた予定名（任意）<input id="missReason" placeholder="例：残業、急な外出"></label>
     <button onclick="registerMissed()">振替先を確認</button>${rows}</details>`;
 }
-function registerMissed(index){
+// Repair a legacy missed-time record on opening its day, without resetting local data.
+function repairPendingRecovery(){
+  if(selected!==today())return;
+  const repaired=state.settings.recoveryRepairV23||[];
+  const index=(state.missedTimes||[]).findIndex(r=>r.date===selected&&!repaired.includes(r.date+'/'+r.start)&&movableMissed(r.date,r.start,r.end).length);
+  if(index>=0)registerMissed(index,true);
+}
+function recoveryNotice(date){
+  return (state.missedTimes||[]).map((r,i)=>r.date!==date?'':`<div class="notice"><b>未実行時間 ${esc(r.start)}–${esc(r.end)}</b>　${esc(r.name||r.reason||'未実行時間')}<p class="fine">${esc(r.summary||'振替記録')}</p>${movableMissed(date,r.start,r.end).length?`<button onclick="registerMissed(${i})">残っている予定を再調整</button>`:''}</div>`).join('');
+}
+function registerMissed(index,automatic=false){
   const existing=Number.isInteger(index)?state.missedTimes?.[index]:null;
   const date=selected,start=existing?.start||$('missStart').value,end=existing?.end||$('missEnd').value;
   if(!start||!end||start>=end)return alert('開始・終了時刻を確認してください。');
@@ -100,8 +110,9 @@ function registerMissed(index){
     weekCache.clear();
     for(const e of others){
       const beforeItem={...state.agendaEdits};
-      const duration=hits(e),a=mins(e.start),b=mins(e.end);
-      const parts=gaps([[mins(start),mins(end)]],a,b);
+      const a=mins(e.start),b=mins(e.end),atomic=e.category==='簿記論'&&e.id===date+'/bookkeeping';
+      const duration=atomic?b-a:hits(e);
+      const parts=atomic?[]:gaps([[mins(start),mins(end)]],a,b);
       state.agendaEdits[e.id]={...e,deleted:true};
       for(const [i,[x,y]] of parts.entries()){
         const id=i===0?e.id:'manual/'+uid();
@@ -134,7 +145,11 @@ function registerMissed(index){
       }
       messages.push('学習 '+study+'分を再計算'+(changes.length?' → '+changes.join('、'):'')+'。今週の未配分 '+fmt(w.uncovered));
     }
+    if(automatic){
+      if(JSON.stringify(state.agendaEdits)===JSON.stringify(original.agendaEdits||{})){state=original;return;}
+      state.settings.recoveryRepairV23=[...(state.settings.recoveryRepairV23||[]),record.date+'/'+record.start];
+    }
     state.recoveryUndo={index,previousRecord:existing,before:original.agendaEdits||{},after:JSON.stringify(state.agendaEdits)};if(!existing){record.uncoveredBefore=previous.uncovered;record.uncoveredAfter=w.uncovered;record.before=previous.slots.map(s=>({...s}));record.after=w.slots.map(s=>({...s}));}record.summary=[existing?.summary,...messages].filter(Boolean).join(' ／ ');
-    if(!confirm(record.summary+'。保存しますか？')||!save())state=original;
+    if((!automatic&&!confirm(record.summary+'。保存しますか？'))||!save())state=original;
   }catch(err){state=original;throw err;}finally{weekCache.clear();render();}
 }
