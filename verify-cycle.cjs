@@ -34,4 +34,17 @@ assert.ok(!env.structuredMessages(['2026-12-08'],env.planSlots('2026-12-08')).so
 run("state.days['2026-12-08'].type='remote';weekCache.clear()");
 assert.ok(env.dayItems('2026-12-08').some(e=>e.category==='簿記論'));
 
+// A fixed daily bookkeeping occurrence must move even when the report already exists.
+run(`const NativeDate=Date;Date=class extends NativeDate{constructor(...args){super(...(args.length?args:['2026-12-14T10:57:00']))} static now(){return new Date().getTime()}};selected='2026-12-14';state.days[selected]={type:'office'};state.missedTimes=[{date:selected,start:'06:00',end:'09:30',resume:selected+' 10:57',study:60,summary:'旧記録',earlierSlots:[]}];weekCache.clear();`);
+assert.ok(env.missedPanel('2026-12-14').includes('残っている予定を再調整'));
+env.registerMissed(0);
+assert.equal(run('state.missedTimes.length'),1);
+assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'18:00');
+assert.equal(run("dayItems(selected).find(e=>e.category==='仕事').start"),'09:00');
+env.undoRecovery();
+assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'07:00');
+assert.equal(run('state.missedTimes[0].summary'),'旧記録');
+run("state.missedTimes=[];weekCache.clear();$('missStart').value='06:00';$('missEnd').value='09:30';$('missReason').value='睡眠・移動'");
+env.registerMissed();
+assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').end"),'18:20');
 (async()=>{const before=run('JSON.stringify(state)');await env.restore({files:[{text:async()=>'{bad'}]});assert.equal(run('JSON.stringify(state)'),before);await env.restore({files:[{text:async()=>before}]});assert.equal(db.get('study-os-local-v1-before-restore'),before);assert.equal(run("state.logs.find(l=>l.taskId==='test').minutes"),5);console.log('PASS: screens, timer, library, planner, exports, period, backup and restore')})().catch(e=>{console.error(e);process.exitCode=1});
