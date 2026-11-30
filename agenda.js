@@ -76,7 +76,7 @@ function baseDay(date){
   function add(key,start,end,category,name=category){list.push({id:date+'/'+key,date,origin:date,start,end,name,category,fixed:true});}
   if(sport){
     const short=sport==='有酸素運動'&&date>=cardioShortenStart;
-    add('sport',office?'21:00':'20:00',office?(short?'22:00':'22:30'):(short?'21:00':'21:30'),sport);
+    add('sport',office?'21:00':'20:00',office?(short?'21:30':'22:30'):(short?'20:30':'21:30'),sport);
   }
   add('bath',office&&sport?'22:30':'22:00',office&&sport?'23:00':'22:30','入浴','お風呂');
   add('wake','00:00','06:00','睡眠'); add('bed','23:00','24:00','睡眠');
@@ -112,7 +112,7 @@ function storedDayItems(date){
     // Keep past, completed, manually modified and moved occurrences intact.
     if(date>=cardioShortenStart&&date>=today()&&e.category==='有酸素運動'&&e.id===date+'/sport'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')){
       const office=typeOf(date)==='office';
-      if(e.start===(office?'21:00':'20:00')&&e.end===(office?'22:30':'21:30'))return {...e,end:office?'22:00':'21:00'};
+      if(e.start===(office?'21:00':'20:00')&&(office?['22:00','22:30']:['21:00','21:30']).includes(e.end))return {...e,end:office?'21:30':'20:30'};
     }
     return e;
   })).filter(e=>date<accountingStart||e.category!=='国徴').sort((a,b)=>a.start.localeCompare(b.start));
@@ -154,7 +154,7 @@ function releasedTimes(date){
   const released=baseDay(date).filter(e=>exercise(e.category)&&state.agendaEdits?.[e.id]).map(({start,end})=>({start,end}));
   if(date>=cardioShortenStart&&date>=today()&&exerciseCategory(date)==='有酸素運動'){
     const office=typeOf(date)==='office';
-    released.push({start:office?'22:00':'21:00',end:office?'22:30':'21:30'});
+    released.push({start:office?'21:30':'20:30',end:office?'22:30':'21:30'});
   }
   return released;
 }
