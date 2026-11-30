@@ -65,7 +65,7 @@ function changeBgm(id,input) {
 }
 // A template occurrence keeps its source identity even after a move.
 const accountingStart='2026-11-28';
-const categories=['筋トレ','有酸素運動','FAR','簿記論','財務諸表論','学習予備','仕事','睡眠','デート','外出','食事','入浴','休憩','その他'];
+const categories=['筋トレ','有酸素運動','FAR','簿記論','財務諸表論','学習予備','仕事','移動','睡眠','デート','外出','食事','入浴','休憩','その他'];
 const exerciseCategory=d=>['','有酸素運動','筋トレ','有酸素運動','','筋トレ','筋トレ'][dow(d)];
 const studyCategory=c=>['FAR','国徴','学習予備'].includes(c);
 const exercise=c=>c==='筋トレ'||c==='有酸素運動';
@@ -77,6 +77,10 @@ function baseDay(date){
   add('bath',office&&sport?'22:30':'22:00',office&&sport?'23:00':'22:30','入浴','お風呂');
   add('wake','00:00','06:00','睡眠'); add('bed','23:00','24:00','睡眠');
   if(office||type==='remote')add('work','09:00','18:00','仕事');
+  if(office&&date>='2026-11-30'){
+    add('commute-home','18:00','19:00','移動','帰宅・移動');
+    add('evening-routine','19:00','20:00','食事','夕食・家事');
+  }
   if(date>=accountingStart&&type!=='off'&&dow(date)!==0){
     const start=type==='remote'?'08:30':'07:00';
     add('bookkeeping',start,hh(mins(start)+20),'簿記論','スタディング｜簿記論の個別問題 2問');

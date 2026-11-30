@@ -39,19 +39,19 @@ run(`const NativeDate=Date;Date=class extends NativeDate{constructor(...args){su
 assert.ok(env.missedPanel('2026-12-14').includes('残っている予定を再調整'));
 env.registerMissed(0);
 assert.equal(run('state.missedTimes.length'),1);
-assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'18:00');
+assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'20:00');
 assert.equal(run("dayItems(selected).find(e=>e.category==='仕事').start"),'09:00');
 env.undoRecovery();
 assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'07:00');
 assert.equal(run('state.missedTimes[0].summary'),'旧記録');
 run("state.missedTimes=[];weekCache.clear();$('missStart').value='06:00';$('missEnd').value='09:30';$('missReason').value='睡眠・移動'");
 env.registerMissed();
-assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').end"),'18:20');
+assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').end"),'20:20');
 
 // Regression: auto-repair a stored record once, keep work and undo.
 run("state.missedTimes=[{date:selected,start:'06:00',end:'09:30',resume:selected+' 10:57',study:60,summary:'旧記録',earlierSlots:[]}];state.agendaEdits={};delete state.settings.recoveryRepairV23;weekCache.clear()");
 env.repairPendingRecovery();
-assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'18:00');
+assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'20:00');
 assert.equal(run("dayItems(selected).find(e=>e.category==='仕事').start"),'09:00');
 assert.ok(env.timetable('2026-12-14',[]).includes('未実行時間 06:00–09:30'));
 assert.ok(!env.timetable('2026-12-14',[]).includes('data-category="振替元"'));
@@ -59,4 +59,11 @@ env.undoRecovery();env.repairPendingRecovery();
 assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'07:00');
 assert.ok(env.recoveryNotice('2026-12-14').includes('残っている予定を再調整'));
 console.log('PASS: legacy recovery, protected work, separate marker, undo');
+run("const oldBooking=dayItems(selected).find(e=>e.category==='簿記論');state.agendaEdits[oldBooking.id]={...oldBooking,custom:true,start:'18:00',end:'18:20',status:'予定'};state.missedTimes[0].summary=oldBooking.name+' → '+selected+' 18:00〜18:20';weekCache.clear()");
+env.repairOfficeRecoveryV24();
+assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'20:00');
+assert.ok(run("dayItems(selected).some(e=>e.category==='移動'&&e.start==='18:00'&&e.end==='19:00')"));
+assert.ok(run("dayItems(selected).some(e=>e.category==='食事'&&e.start==='19:00'&&e.end==='20:00')"));
+assert.ok(run("weekly(selected).slots.filter(s=>s.date===selected).every(s=>s.end<=1080||s.start>=1220)"));
+console.log('PASS: v23 office recovery migration and protected evening');
 (async()=>{const before=run('JSON.stringify(state)');await env.restore({files:[{text:async()=>'{bad'}]});assert.equal(run('JSON.stringify(state)'),before);await env.restore({files:[{text:async()=>before}]});assert.equal(db.get('study-os-local-v1-before-restore'),before);assert.equal(run("state.logs.find(l=>l.taskId==='test').minutes"),5);console.log('PASS: screens, timer, library, planner, exports, period, backup and restore')})().catch(e=>{console.error(e);process.exitCode=1});

@@ -107,3 +107,20 @@ main a:not(.music-track),.progress-row strong,.next-action h3{color:var(--link)}
 .notice small,.tag small{color:inherit}
 .insight-switch{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
 .insight-switch button[aria-pressed=true]{color:var(--active-text);background:var(--active-bg);box-shadow:inset 0 -3px currentColor}
+
+/* Schedule and recovery notices: pair every dark surface with readable foregrounds. */
+.recovery-notice .fine,.notice .fine,.notice .muted,.notice small{color:inherit;opacity:1}
+.notice p{margin:8px 0 0;overflow-wrap:anywhere}
+.timetable-entry .agenda-row{background:transparent;color:var(--ink)}
+.timetable-entry .entry-title,.timetable-entry .entry-time{color:var(--ink)}
+.timetable-entry .agenda-row small{color:var(--ink)}
+.agenda-row[data-category="移動"],.agenda-row[data-category="食事"]{border-left-color:#8092ac}
+:root[data-theme=dark] .notice{background:#382d20;border-color:#9b7950;color:#ffe6bb}
+:root[data-theme=dark] .notice.good{background:#203c30;border-color:#608d76;color:#d5ffe3}
+:root[data-theme=dark] .notice :is(p,small,.fine,.muted,b,strong){color:inherit;opacity:1}
+:root[data-theme=dark] .timetable-entry{--surface:#253446;--stroke:#71859a;--ink:#f3f7fc}
+:root[data-theme=dark] .timetable-entry[data-status="実施済"]{--surface:#203c30;--stroke:#608d76;--ink:#d5ffe3}
+:root[data-theme=dark] .timetable-entry[data-status="一部実施"]{--surface:#223952;--stroke:#708eaf;--ink:#dfedff}
+:root[data-theme=dark] .timetable-entry[data-status="未実施"]{--surface:#443326;--stroke:#a28265;--ink:#ffead4}
+:root[data-theme=dark] .timetable-entry .quick-status{background:var(--surface);color:var(--ink);border-color:var(--stroke)}
+:root[data-theme=dark] .timetable-gap,:root[data-theme=dark] .now-line{color:#dce7f3}

@@ -54,7 +54,7 @@ function removeAvailableTime(index) {
 function movableMissed(date,start,end){
   return dayItems(date).filter(e=>{
     if(e.start>=end||e.end<=start||e.missed||studyCategory(e.category)||['実施済','一部実施'].includes(e.status))return false;
-    if(['睡眠','仕事','入浴','デート','外出'].includes(e.category))return false;
+    if(['睡眠','仕事','移動','入浴','デート','外出'].includes(e.category))return false;
     const automatic=!e.manual&&((e.id===date+'/bookkeeping'&&e.category==='簿記論')||(e.id===date+'/sport'&&exercise(e.category)));
     if(accountingSubjects.includes(e.category)&&state.logs.some(l=>l.date===date&&l.planStart===e.start&&l.subject===e.category&&l.minutes>0))return false;
     return !e.fixed||automatic;
@@ -69,6 +69,43 @@ function missedPanel(date){
     <label>この時間に入っていた予定名（任意）<input id="missReason" placeholder="例：残業、急な外出"></label>
     <button onclick="registerMissed()">振替先を確認</button>${rows}</details>`;
 }
+// On office days, an evening bookkeeping recovery has priority over unstarted
+// standard FAR blocks. Fixed events, user-edited study and recorded work stay protected.
+function recoveryFit(e,day,floor,duration){
+  const officeBook=typeOf(day)==='office'&&e.category==='簿記論';
+  const items=dayItems(day);
+  const busy=items.filter(v=>v.id!==e.id).map(v=>[mins(v.start),mins(v.end)]);
+  const slots=weekly(day).slots.filter(s=>s.date===day).map(s=>[s.start,s.end]);
+  if(officeBook&&floor>=mins('07:20')){
+    const start=Math.max(floor,mins('20:00'));
+    const protectedItems=items.filter(v=>v.id!==e.id&&(!studyCategory(v.category)||v.custom||v.legacy||v.manual||['実施済','一部実施'].includes(v.status)));
+    const actual=state.logs.filter(l=>l.date===day&&l.planStart&&Number(l.minutes)>0).map(l=>[mins(l.planStart),mins(l.planStart)+Number(l.minutes)]);
+    return gaps(protectedItems.map(v=>[mins(v.start),mins(v.end)]).concat(actual),start,1440).find(([a,b])=>b-a>=duration);
+  }
+  return gaps(busy.concat(slots),floor,1440).find(([a,b])=>b-a>=duration);
+}
+// Correct the v23-generated early evening move only when its recorded destination
+// exactly matches the still-unstarted occurrence. Preserve completed/manual work.
+function repairOfficeRecoveryV24(){
+  const date=today();
+  if(typeOf(date)!=='office')return;
+  const edits=state.agendaEdits||{};
+  const e=edits[date+'/bookkeeping'];
+  if(!e||e.deleted||e.date!==date||e.origin!==date||e.category!=='簿記論'||e.start<'18:00'||e.start>='20:00'||e.status!=='予定')return;
+  if(state.logs.some(l=>l.date===date&&l.planStart===e.start&&l.subject===e.category&&l.minutes>0))return;
+  const oldText=e.name+' → '+date+' '+e.start+'〜'+e.end;
+  const record=(state.missedTimes||[]).find(r=>r.date===date&&r.summary?.includes(oldText));
+  if(!record)return;
+  const before=JSON.stringify(state), prior=JSON.stringify(edits);
+  const now=new Date(),floor=Math.max(1200,now.getHours()*60+now.getMinutes());
+  const fit=recoveryFit(e,date,floor,mins(e.end)-mins(e.start));
+  if(!fit)return;
+  const start=hh(fit[0]),end=hh(fit[0]+mins(e.end)-mins(e.start));
+  edits[e.id]={...e,start,end};
+  record.summary=record.summary.replace(oldText,e.name+' → '+date+' '+start+'〜'+end);
+  if(state.recoveryUndo?.after===prior)state.recoveryUndo.after=JSON.stringify(edits);
+  if(!save()){state=JSON.parse(before);weekCache.clear();}
+}
 // Repair a legacy missed-time record on opening its day, without resetting local data.
 function repairPendingRecovery(){
   if(selected!==today())return;
@@ -77,7 +114,7 @@ function repairPendingRecovery(){
   if(index>=0)registerMissed(index,true);
 }
 function recoveryNotice(date){
-  return (state.missedTimes||[]).map((r,i)=>r.date!==date?'':`<div class="notice"><b>未実行時間 ${esc(r.start)}–${esc(r.end)}</b>　${esc(r.name||r.reason||'未実行時間')}<p class="fine">${esc(r.summary||'振替記録')}</p>${movableMissed(date,r.start,r.end).length?`<button onclick="registerMissed(${i})">残っている予定を再調整</button>`:''}</div>`).join('');
+  return (state.missedTimes||[]).map((r,i)=>r.date!==date?'':`<div class="notice recovery-notice"><b>未実行時間 ${esc(r.start)}–${esc(r.end)}</b>　${esc(r.name||r.reason||'未実行時間')}<p class="fine">${esc(r.summary||'振替記録')}</p>${movableMissed(date,r.start,r.end).length?`<button onclick="registerMissed(${i})">残っている予定を再調整</button>`:''}</div>`).join('');
 }
 function registerMissed(index,automatic=false){
   const existing=Number.isInteger(index)?state.missedTimes?.[index]:null;
@@ -122,9 +159,8 @@ function registerMissed(index,automatic=false){
       let destination;
       for(let day=resume.slice(0,10),i=0;i<14;i++,day=shift(day,1)){
         if(!dow(day)||(accountingSubjects.includes(e.category)&&typeOf(day)==='off'))continue;
-        const busy=dayItems(day).map(v=>[mins(v.start),mins(v.end)]).concat(weekly(day).slots.filter(s=>s.date===day).map(s=>[s.start,s.end]));
         const floor=day===resume.slice(0,10)?mins(resume.slice(11)):0;
-        const fit=gaps(busy,floor,1440).find(([x,y])=>y-x>=duration);
+        const fit=recoveryFit(e,day,floor,duration);
         if(fit){destination={date:day,start:hh(fit[0]),end:hh(fit[0]+duration)};break;}
       }
       if(destination){
