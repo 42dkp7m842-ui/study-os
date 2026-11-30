@@ -384,7 +384,7 @@ function timetable(date,slots){
     const html=row.category?timetableEntry(date,row,items[row.index]):`<p class="fine timetable-gap" ondragover="event.preventDefault()" ondrop="dropAgenda(event,'${date}','${row.start}')">${row.start}–${row.end} 空き時間</p>`;
     (html.includes('data-status="実施済"')?done:active).push(html);
   }
-  return active.join('')+(done.length?'<details><summary>完了済み '+done.length+'件</summary>'+done.join('')+'</details>':'');
+  return pendingRecovery(date,items)+active.join('')+(done.length?'<details><summary>完了済み '+done.length+'件</summary>'+done.join('')+'</details>':'');
 }
 function editRecovery(date,start,end,subject){
   editItem(date,null,{id:[date,'recovery',start,end,subject].join('/'),date,origin:date,start,end,name:subject,category:subject,fixed:true,recovery:{date,start,end}});
