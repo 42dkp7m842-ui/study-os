@@ -66,4 +66,13 @@ assert.ok(run("dayItems(selected).some(e=>e.category==='移動'&&e.start==='18:0
 assert.ok(run("dayItems(selected).some(e=>e.category==='食事'&&e.start==='19:00'&&e.end==='20:00')"));
 assert.ok(run("weekly(selected).slots.filter(s=>s.date===selected).every(s=>s.end<=1080||s.start>=1220)"));
 console.log('PASS: v23 office recovery migration and protected evening');
+run("state.days[selected]={type:'office'};weekCache.clear()");
+assert.equal(run("dayItems(selected).find(e=>e.category==='有酸素運動').end"),'22:00');
+assert.equal(run("dayItems(selected).find(e=>e.category==='入浴').start"),'22:30');
+assert.ok(run("releasedTimes(selected).some(r=>r.start==='22:00'&&r.end==='22:30')"));
+assert.ok(run("weekly(selected).slots.some(s=>s.date===selected&&s.start===1320&&s.end===1350&&s.kind==='available')"));
+run("state.days[selected].type='remote';weekCache.clear()");
+assert.equal(run("dayItems(selected).find(e=>e.category==='有酸素運動').end"),'21:00');
+assert.equal(run("mins(dayItems(shift(selected,1)).find(e=>e.category==='筋トレ').end)-mins(dayItems(shift(selected,1)).find(e=>e.category==='筋トレ').start)"),90);
+console.log('PASS: cardio duration, unchanged strength and bath, automatic released time');
 (async()=>{const before=run('JSON.stringify(state)');await env.restore({files:[{text:async()=>'{bad'}]});assert.equal(run('JSON.stringify(state)'),before);await env.restore({files:[{text:async()=>before}]});assert.equal(db.get('study-os-local-v1-before-restore'),before);assert.equal(run("state.logs.find(l=>l.taskId==='test').minutes"),5);console.log('PASS: screens, timer, library, planner, exports, period, backup and restore')})().catch(e=>{console.error(e);process.exitCode=1});

@@ -16,7 +16,7 @@ function availableTimePanel(date) {
   const ranges = availableTimes(date);
   const editable = date >= today() && date >= PLAN_START && date < taxEnd();
   return `<h3>空いた時間を登録</h3>
-    <p class="fine">表示中の日に追加します。同じ週の予定で失われた必須学習枠を、登録した空き時間から優先して補います。残った時間は空けておきます。</p>
+    <p class="fine">表示中の日に追加します。同じ週の予定で失われた必須学習枠を、登録した空き時間や有酸素運動の短縮枠から優先して補います。残った時間は空けておきます。</p>
     ${ranges.map(({start,end}, index) => `<div class="row"><span>${esc(start)}〜${esc(end)}</span>
       <button type="button" class="secondary" onclick="removeAvailableTime(${index})" aria-label="${esc(start)}から${esc(end)}の空き時間を取り消す">取消</button></div>`).join('')}
     ${editable ? `<div class="grid">
