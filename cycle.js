@@ -31,7 +31,7 @@ function editHabit(i){const h=habitList()[i],name=prompt('習慣名',h?.name||''
 function habitsView(){return `<h2>習慣・ルール</h2><section class="card">${habitList().map((h,i)=>`<p>${esc(h.name)} <button onclick="editHabit(${i})">編集</button> <button class="secondary" onclick="if(confirm('一覧から削除しますか？'))mutate(()=>state.habits=habitList().filter((_,n)=>n!==${i}))">削除</button></p>`).join('')}<button onclick="editHabit(habitList().length)">追加</button></section><label>If–Thenルール<textarea onchange="state.rules=this.value;save()">${esc(state.rules||'')}</textarea></label>`}
 function habitChecks(){return `<details class="card"><summary>習慣チェック</summary>${habitList().map((h,i)=>{const sport=h.id==='h3'?'筋トレ':h.id==='h4'?'有酸素運動':null,events=sport?dayItems(selected).filter(e=>e.category===sport):[];const applicable=(!h.type||h.type===typeOf(selected))&&(sport?events.length:h.days.includes(String(dow(selected))));if(!applicable)return `<p>${esc(h.name)} · 対象外</p>`;const status=state.habitMarks?.[selected]?.[h.id]||((h.id==='h2'&&requiredDone(selected))||events.some(e=>e.status==='実施済')?'達成':'未記録');return `<label>${esc(h.name)}<select onchange="state.habitMarks??={};(state.habitMarks[selected]??={})[habitList()[${i}].id]=this.value;save()">${['未記録','達成','未達成','対象外'].map(v=>`<option ${status===v?'selected':''}>${v}</option>`).join('')}</select></label>`}).join('')}</details>`}
 function dailyReview(){return `<details class="card"><summary>朝・夜のレビュー</summary>${[['first','朝 · 最初の行動'],['phone','スマホ使用時間（分）'],['fatigue','疲労度（1〜5）'],['reason','未達の理由'],['next','明日の教材・予想される障害']].map(([k,label])=>`<label>${label}<input value="${esc(state.dayNotes?.[selected]?.[k]||'')}" onchange="state.dayNotes??={};(state.dayNotes[selected]??={})['${k}']=this.value;save()"></label>`).join('')}</details>`}
-function plannerSwitch(){return `<div class="actions">${button('day','日')}${button('week','週')}${button('calendar','月')}<button onclick="editItem(selected,null)">予定を追加</button></div>`}
+function plannerSwitch(){return `<div class="actions planner-controls">${button('day','日')}${button('week','週')}${button('calendar','月')}<button onclick="editItem(selected,null)">予定を追加</button></div>`}
 let period='week';
 function reportRange(){const start=period==='day'?selected:period==='week'?weekStart(selected):selected.slice(0,period==='month'?7:4)+(period==='month'?'-01':'-01-01');const end=period==='day'?start:period==='week'?shift(start,6):period==='year'?start.slice(0,4)+'-12-31':iso(new Date(+start.slice(0,4),+start.slice(5,7),0));return {start,end,logs:state.logs.filter(l=>l.date>=start&&l.date<=end),periodReview:state.periodReviews?.[period+'/'+start]||{},aiHistory:(state.periodAI||[]).filter(e=>e.key===period+'/'+start),notes:Object.fromEntries(Object.entries(state.dayNotes||{}).filter(([d])=>d>=start&&d<=end)),experiments:state.experiments||[]}}
 let insightsSection='week';
@@ -185,7 +185,7 @@ function applyTheme(){
   const choice=state.settings.theme;
   const theme=['light','dark'].includes(choice)?choice:systemTheme?.matches?'dark':'light';
   document.documentElement.dataset.theme=theme;
-  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#10161e':'#f5f2eb';
+  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#17212c':'#f5f2eb';
 }
 function setTheme(value){
   if(themeOptions.some(([key])=>key===value))mutate(()=>state.settings.theme=value);

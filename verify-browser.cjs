@@ -3,8 +3,8 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',args:['--no-sandbox']});
  try {
- for(const width of [375,820]){
- const ctx=await browser.newContext({viewport:{width,height:850},colorScheme:width===375?'light':'dark'});
+ for(const width of [320,375,430,820]){
+ const ctx=await browser.newContext({viewport:{width,height:850},colorScheme:width===375?'light':'dark',isMobile:width<600,hasTouch:width<600,deviceScaleFactor:width<600?3:1});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:8080/');await page.locator('nav button').first().waitFor();
  for(const name of ['予定','教材','分析','その他','今日']){await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();assert.ok(await page.locator('main').innerText());}
@@ -52,6 +52,18 @@ const assert=require('node:assert/strict');
  await page.getByRole('button',{name:'今日',exact:true}).click();
  assert.ok(await page.locator('.summit-hero').isVisible());
  assert.ok(await page.locator('.summit-ring').isVisible());
+ assert.ok(await page.getByRole('heading',{name:'今日のスケジュール'}).isVisible());
+ assert.ok(await page.getByRole('button',{name:'＋ 予定追加'}).isVisible());
+ if(width<600){
+  assert.ok(await page.locator('.quick-status').first().evaluate(e=>e.getBoundingClientRect().height>=44));
+  assert.ok(await page.locator('nav button').first().evaluate(e=>e.getBoundingClientRect().height>=44));
+ }
+ const ratios=await page.locator('.timetable-entry').evaluateAll(rows=>{
+  const luminance=c=>{const a=c.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*a[0]+.7152*a[1]+.0722*a[2]};
+  const contrast=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+  return rows.filter(r=>r.getClientRects().length).flatMap(r=>[...r.querySelectorAll('.entry-time,.entry-title,small,.quick-status')].map(e=>contrast(getComputedStyle(e).color,getComputedStyle(e.matches('select')?e:r).backgroundColor)));
+ });
+ assert.ok(ratios.length>0&&ratios.every(x=>x>=4.5),JSON.stringify(ratios));
  assert.ok(await page.evaluate(async()=>{const r=await fetch('./summit.jpg');return r.ok&&(await r.blob()).size>1000}));
  await settings();
  await page.getByLabel('画面の配色').selectOption('system');

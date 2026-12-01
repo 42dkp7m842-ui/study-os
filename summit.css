@@ -53,3 +53,63 @@ progress::-moz-progress-bar{background:var(--chart-end)}
 .summit-ring small{display:block;line-height:1.6}
 @media(min-width:700px){.summit-hero{min-height:200px;background-size:cover,cover,auto 135%}.summit-ring{grid-template-columns:110px minmax(0,1fr)}.summit-ring>div:first-child{width:110px;height:110px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important}}
+
+/* Summit v2 — readable schedule and touch-first iPhone layout */
+:root{--schedule-bg:#fffdf9;--schedule-stroke:#c3cec4;--schedule-ink:#192f25;--schedule-sub:#40594b;--schedule-time:#285c43;--control:#eef3ec;--control-edge:#a5b6a8;--control-ink:#203e2b}
+:root[data-theme=dark]{--canvas:#17212c;--panel:#24323f;--inset:#304252;--text:#f8fafb;--sub:#d1dbe3;--edge:#526575;--accent:#e8c99b;--link:#f1d6aa;--active-bg:#484035;--active-text:#fff0cf;--track:#435363;--chart:#a68658;--chart-end:#eed0a0;--schedule-bg:#344858;--schedule-stroke:#61778a;--schedule-ink:#fff;--schedule-sub:#e0eaf2;--schedule-time:#ffe2b5;--control:#243746;--control-edge:#8598a9;--control-ink:#fff}
+.schedule-card{min-width:0;padding:16px}
+.schedule-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.schedule-heading h3{margin:0;line-height:1.3;font-size:1.12rem}
+.schedule-heading button{flex:none;min-height:44px;padding:8px 11px;white-space:nowrap;font-size:.85rem}
+.schedule-hint{margin:0 0 12px;color:var(--sub);font-size:.82rem;line-height:1.5}
+:root[data-theme] .timetable-entry{--surface:var(--schedule-bg);--stroke:var(--schedule-stroke);--ink:var(--schedule-ink);--time:var(--schedule-time);--detail:var(--schedule-sub);grid-template-columns:minmax(0,1fr) 108px;gap:6px;padding:0 8px 0 0;margin:9px 0;background:var(--surface);border:1px solid var(--stroke);border-radius:12px;color:var(--ink);min-width:0}
+:root[data-theme=light] .timetable-entry[data-status="実施済"]{--surface:#e4f1e6;--stroke:#9bbda4;--ink:#17442b;--time:#225d3d;--detail:#28573d}
+:root[data-theme=light] .timetable-entry[data-status="一部実施"]{--surface:#e8f0fa;--stroke:#a2b8d2;--ink:#21466b;--time:#244f79;--detail:#355675}
+:root[data-theme=light] .timetable-entry[data-status="未実施"]{--surface:#fff0dd;--stroke:#d5b58b;--ink:#633d16;--time:#754617;--detail:#6b4828}
+:root[data-theme=dark] .timetable-entry[data-status="実施済"]{--surface:#2f5043;--stroke:#779c86;--ink:#f1fff6;--time:#cbf4d6;--detail:#d4f0dd}
+:root[data-theme=dark] .timetable-entry[data-status="一部実施"]{--surface:#38516b;--stroke:#849cb8;--ink:#fff;--time:#d3e8ff;--detail:#e4efff}
+:root[data-theme=dark] .timetable-entry[data-status="未実施"]{--surface:#594333;--stroke:#b69a76;--ink:#fff6e7;--time:#ffe1af;--detail:#fbe7cd}
+:root[data-theme] .timetable-entry .agenda-row{background:transparent;color:var(--ink);border-top:0;border-right:0;border-bottom:0;border-radius:11px 0 0 11px;min-width:0;min-height:70px;margin:0;padding:10px;text-align:left;box-shadow:none}
+:root[data-theme] .timetable-entry .entry-time{color:var(--time);font-size:13px;line-height:1.4;letter-spacing:.025em;font-weight:700}
+:root[data-theme] .timetable-entry .entry-title{color:var(--ink);font-size:16px;line-height:1.4;font-weight:650;margin:3px 0;overflow-wrap:anywhere}
+:root[data-theme] .timetable-entry .agenda-row small{color:var(--detail);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+:root[data-theme] .timetable-entry .quick-status{width:100%;max-width:100%;min-width:0;min-height:48px;padding:6px 4px;font-size:16px;font-weight:550;background:var(--control);border:1px solid var(--control-edge);color:var(--control-ink);border-radius:9px}
+:root[data-theme=dark] .timetable-entry[data-status="実施済"] .quick-status{background:#244234;border-color:#779c86;color:#e2f8e9}
+:root[data-theme=dark] .timetable-entry[data-status="一部実施"] .quick-status{background:#293f55;border-color:#849cb8;color:#e4efff}
+:root[data-theme=dark] .timetable-entry[data-status="未実施"] .quick-status{background:#453324;border-color:#b69a76;color:#ffe7c7}
+:root[data-theme] .timetable-gap{color:var(--sub);border-color:var(--schedule-stroke);font-size:13px;line-height:1.6;margin:7px 4px 7px 10px;padding:5px 10px}
+:root[data-theme] .now-line{color:var(--schedule-time);font-size:13px;font-weight:700;border-bottom:1px solid var(--accent);padding:3px 0 6px;margin:10px 0}
+:root[data-theme] .agenda-row.secondary:not(.timetable-entry .agenda-row){background:var(--schedule-bg);color:var(--schedule-ink);border-color:var(--schedule-stroke);text-align:left;min-height:48px}
+:root[data-theme] .agenda-row.secondary:not(.timetable-entry .agenda-row) small{color:var(--schedule-sub)}
+:root[data-theme=dark] .summit-hero{background-image:linear-gradient(90deg,#17212c 0%,#17212ce8 28%,#17212c18 80%),linear-gradient(0deg,#17212c 0%,transparent 56%),url('./summit.jpg')}
+header,main,nav.tabs{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+main{overflow-wrap:anywhere}
+.card,.metric,.row>*,.grid>*,.actions>*{min-width:0}
+button,select,input:not([type=checkbox]),textarea{max-width:100%;min-height:44px}
+button{white-space:normal;overflow-wrap:anywhere}
+input:not([type=checkbox]),select,textarea{font-size:16px}
+nav.tabs{padding-top:5px;padding-bottom:calc(7px + env(safe-area-inset-bottom));border-top:1px solid var(--edge)}
+nav.tabs button{min-height:52px;white-space:nowrap;overflow-wrap:normal;font-size:12px}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:calc(90px + env(safe-area-inset-bottom));-webkit-text-size-adjust:100%}
+#todaySchedule{scroll-margin-top:10px}
+.agenda-dialog{width:min(calc(100% - 24px),460px);max-height:calc(90vh - env(safe-area-inset-bottom));max-height:calc(90dvh - env(safe-area-inset-bottom));padding:16px;overscroll-behavior:contain}
+.agenda-dialog form .actions{position:sticky;bottom:0;background:var(--panel);padding:10px 0 5px;border-top:1px solid var(--edge);z-index:1}
+.agenda-dialog #agendaFree button{margin:5px 4px 0 0}
+@media(max-width:600px){
+ header{padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:6px}header h1{font-size:1.3rem}main{padding-top:6px}
+ .card{padding:13px;margin-bottom:11px;border-radius:14px}
+ .summit-hero{min-height:140px;padding:15px 14px 17px;margin-bottom:11px}.summit-hero h2{font-size:1.8rem}
+ .summit-ring{grid-template-columns:82px minmax(0,1fr);gap:12px;padding:9px 0}.summit-ring>div:first-child{width:82px;height:82px}.summit-ring strong{font-size:1.28rem}
+ .actions{gap:7px}.actions button{flex:1 1 105px}
+ .planner-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 12px}.planner-controls button:last-child{grid-column:1/-1}
+ .week-date-row{display:grid;grid-template-columns:70px minmax(0,1fr) 70px;gap:5px;text-align:center}.week-date-row b{font-size:12px;line-height:1.45;overflow-wrap:anywhere}.week-date-row button{padding:8px 4px;font-size:12px}
+ .insight-switch button{flex:1 1 90px;font-size:13px}.metric{padding:10px}.metric strong{font-size:1.2rem}
+ .month-grid .cal-day{min-height:48px}.agenda-dialog .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+}
+@media(max-width:350px){
+ :root[data-theme] .timetable-entry{grid-template-columns:minmax(0,1fr) 98px;gap:4px;padding-right:5px}
+ :root[data-theme] .timetable-entry .agenda-row{padding:9px 7px}
+ .schedule-heading h3{font-size:1rem}.schedule-heading button{font-size:.78rem;padding-inline:7px}
+ main{padding-inline:9px}nav.tabs{padding-inline:5px}
+}
