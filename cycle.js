@@ -185,7 +185,7 @@ function applyTheme(){
   const choice=state.settings.theme;
   const theme=['light','dark'].includes(choice)?choice:systemTheme?.matches?'dark':'light';
   document.documentElement.dataset.theme=theme;
-  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#101b2c':'#163455';
+  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#10161e':'#f5f2eb';
 }
 function setTheme(value){
   if(themeOptions.some(([key])=>key===value))mutate(()=>state.settings.theme=value);

@@ -13,7 +13,8 @@ function progressRow(label, actual, target) {
 function dayProgress(slots, actual) {
   const target = slots.reduce((sum, slot) => sum + mins(slot.end) - mins(slot.start), 0);
   const extra=dayItems(selected).filter(e=>accountingSubjects.includes(e.category)).reduce((n,e)=>n+mins(e.end)-mins(e.start),0);
-  return progressRow('この日の達成率', actual, target+extra);
+  const total=target+extra, pct=total?Math.round(actual*100/total):null;
+  return `<div class="summit-ring"><div style="--pct:${Math.max(0,Math.min(100,pct||0))}%" role="img" aria-label="この日の達成率 ${pct===null?'予定なし':pct+'%'}"><strong>${pct===null?'—':pct+'%'}</strong></div><div><b>この日の達成率</b><small>実績 ${fmt(actual)} ／ 目標 ${fmt(total)}</small><small>${total?'学習時間に基づく進捗':'学習予定なし'}</small></div></div>`;
 }
 function calendarMonth(offset) {
   const month = new Date(selected.slice(0,7)+'-01T12:00:00');
