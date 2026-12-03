@@ -113,3 +113,43 @@ html{scroll-padding-bottom:calc(90px + env(safe-area-inset-bottom));-webkit-text
  .schedule-heading h3{font-size:1rem}.schedule-heading button{font-size:.78rem;padding-inline:7px}
  main{padding-inline:9px}nav.tabs{padding-inline:5px}
 }
+
+/* Summit Executive — preserve the existing theme tokens and application behavior.
+   Mountain photograph: Ali Sabbagh, Snowy Annapurna Range - panorama, CC0.
+   https://commons.wikimedia.org/wiki/File:Snowy_Annapurna_Range_-_panorama.jpg */
+:root{--executive-mountain:url("https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Snowy_Annapurna_Range_-_panorama.jpg/1280px-Snowy_Annapurna_Range_-_panorama.jpg");--executive-hero-left:rgba(245,242,235,.96);--executive-hero-mid:rgba(245,242,235,.58);--executive-hero-top:rgba(245,242,235,.35)}
+:root[data-theme=dark]{--executive-hero-left:rgba(23,33,44,.94);--executive-hero-mid:rgba(23,33,44,.56);--executive-hero-top:rgba(23,33,44,.38)}
+body[data-view=today]{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:100vh}
+body[data-view=today]::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:clamp(325px,43vw,460px);pointer-events:none;background-color:var(--canvas);background-image:linear-gradient(to top,var(--canvas) 0%,transparent 43%),linear-gradient(100deg,var(--executive-hero-left) 0%,var(--executive-hero-mid) 38%,transparent 78%),linear-gradient(180deg,var(--executive-hero-top),transparent 52%),var(--executive-mountain),url("./summit.jpg");background-size:cover,cover,cover,cover,cover;background-position:center,center,center,65% center,65% center;background-repeat:no-repeat}
+body[data-view=today]>header{order:0;background:transparent;padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:8px}
+body[data-view=today]>main{order:1;width:100%;max-width:860px;padding-top:0}
+body[data-view=today]>#embedded-user-guide{order:2;max-width:836px}
+body[data-view=today] .summit-hero{min-height:clamp(205px,27vw,300px);padding:20px 6px 24px;margin:0 0 14px;border:0;border-radius:0;background:none;overflow:visible;justify-content:flex-end}
+body[data-view=today] .summit-hero .eyebrow{font-size:11px;letter-spacing:.22em;font-weight:700;border-left:2px solid var(--accent);padding-left:10px;margin-bottom:10px}
+body[data-view=today] .summit-hero h2{font-size:clamp(2.3rem,8vw,3.25rem);line-height:1.06;letter-spacing:.015em;font-weight:500;margin:0 0 10px}
+body[data-view=today] .summit-hero p{font-size:14px;line-height:1.75;max-width:70%;font-weight:550}
+body[data-view=today] .card{border-radius:11px;box-shadow:none}
+body[data-view=today] .card h3{font-size:1rem;font-weight:700;letter-spacing:.025em}
+body[data-view=today] .executive-overview{display:grid;gap:10px;margin-bottom:12px}
+body[data-view=today] .executive-overview>.card{margin:0;min-width:0}
+body[data-view=today] .executive-progress .row>b{font-variant-numeric:tabular-nums;font-size:14px}
+body[data-view=today] .executive-progress .summit-ring{border-top:1px solid var(--edge);border-bottom:1px solid var(--edge);margin:14px 0;padding:15px 0}
+body[data-view=today] .executive-progress .summit-ring strong{font-size:1.65rem;font-weight:500}
+body[data-view=today] .executive-progress .progress-row strong{font-variant-numeric:tabular-nums}
+body[data-view=today] .executive-overview .next-action{background:var(--panel);border-left:3px solid var(--accent)}
+body[data-view=today] .schedule-card{padding:15px 13px}
+body[data-view=today] .schedule-heading{padding-bottom:10px;border-bottom:1px solid var(--edge)}
+body[data-view=today] .schedule-heading h3{font-size:1.05rem}
+body[data-view=today] .timetable-entry{border-radius:7px;margin:6px 0}
+body[data-view=today] .timetable-entry .agenda-row{border-radius:6px 0 0 6px}
+body[data-view=today] .timetable-entry .entry-time{font-variant-numeric:tabular-nums}
+body[data-view=today] .timetable-entry .quick-status{border-radius:6px}
+body[data-view=today] .executive-habits summary{font-weight:700;min-height:44px;display:flex;align-items:center;border-bottom:1px solid var(--edge);margin-bottom:4px}
+body[data-view=today] .executive-habits label{display:grid;grid-template-columns:minmax(0,1fr) minmax(105px,37%);align-items:center;gap:10px;margin:0;padding:9px 0;border-bottom:1px solid var(--edge);font-size:14px;color:var(--text)}
+body[data-view=today] .executive-habits label:last-child{border-bottom:0}
+body[data-view=today] .executive-habits select{font-size:16px;border-radius:7px}
+body[data-view=today] .executive-habits p{font-size:13px;color:var(--sub)}
+nav.tabs{box-shadow:none}
+nav.tabs button[aria-current=page]{border-radius:7px;box-shadow:inset 0 2px var(--accent)}
+@media(min-width:700px){body[data-view=today] .executive-overview{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body[data-view=today] .summit-hero{padding-left:0}}
+@media(max-width:600px){body[data-view=today] .summit-hero{min-height:220px;padding-bottom:20px}body[data-view=today]::before{height:340px;background-position:center,center,center,64% center,64% center}body[data-view=today] .executive-progress .summit-ring{grid-template-columns:92px minmax(0,1fr)}body[data-view=today] .executive-progress .summit-ring>div:first-child{width:92px;height:92px}}
