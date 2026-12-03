@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const elements={},db=new Map();
-const env=vm.createContext({document:{documentElement:{dataset:{}},querySelector:()=>({}),getElementById:id=>elements[id]??={}},window:{scrollY:0},scrollTo(){},localStorage:{getItem:k=>db.get(k)||null,setItem:(k,v)=>db.set(k,v)},setInterval(){},navigator:{},crypto:require('node:crypto').webcrypto,confirm:()=>true,prompt:()=>'',alert(){},URL});
+const env=vm.createContext({document:{addEventListener(){},documentElement:{dataset:{}},querySelector:()=>({}),getElementById:id=>elements[id]??={}},window:{scrollY:0},scrollTo(){},localStorage:{getItem:k=>db.get(k)||null,setItem:(k,v)=>db.set(k,v)},setInterval(){},navigator:{},crypto:require('node:crypto').webcrypto,confirm:()=>true,prompt:()=>'',alert(){},URL});
 const run=s=>vm.runInContext(s,env);
 for(const m of fs.readFileSync('index.html','utf8').matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g))run(m[1]?fs.readFileSync(m[1],'utf8'):m[2]);
 for(const tab of ['today','day','week','calendar','tasks','review','more','habits','music','focus','settings']){env.go(tab);assert.ok(elements.app.innerHTML.length>100)}
