@@ -3,7 +3,12 @@ const elements={},db=new Map();
 const env=vm.createContext({document:{addEventListener(){},documentElement:{dataset:{}},querySelector:()=>({}),getElementById:id=>elements[id]??={}},window:{scrollY:0},scrollTo(){},localStorage:{getItem:k=>db.get(k)||null,setItem:(k,v)=>db.set(k,v)},setInterval(){},navigator:{},crypto:require('node:crypto').webcrypto,confirm:()=>true,prompt:()=>'',alert(){},URL});
 const run=s=>vm.runInContext(s,env);
 for(const m of fs.readFileSync('index.html','utf8').matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g))run(m[1]?fs.readFileSync(m[1],'utf8'):m[2]);
-for(const tab of ['today','day','week','calendar','tasks','review','more','habits','music','focus','settings']){env.go(tab);assert.ok(elements.app.innerHTML.length>100)}
+for(const tab of ['today','day','week','calendar','tasks','review','more','habits','music','focus','settings','strategy']){env.go(tab);assert.ok(elements.app.innerHTML.length>100)}
+assert.ok(env.strategyView().includes('受験ロードマップ'));
+run("localStorage.setItem('life-os-roadmap-v1',JSON.stringify({REG:'2027-06-01'}));delete state.settings.examDates;migrateStrategy(state)");
+assert.equal(run('state.settings.examDates.REG'),'2027-06-01');
+run("localStorage.setItem('life-os-roadmap-v1',JSON.stringify({REG:'2027-05-01'}));migrateStrategy(state)");
+assert.equal(run('state.settings.examDates.REG'),'2027-06-01');
 assert.equal((elements.tabs.innerHTML.match(/<button/g)||[]).length,5);
 assert.equal((env.musicView().match(/class="music-track"/g)||[]).length,8);
 run("state.timer={started:Date.now()-6*MIN,pausedMs:MIN,subject:'FAR',taskId:'test',date:today()};pauseFocus()");assert.ok(run('state.timer.pausedAt'));run('pauseFocus();stopTimer();stopTimer()');assert.equal(run("state.logs.filter(l=>l.taskId==='test').length"),1);assert.equal(run("state.logs.find(l=>l.taskId==='test').minutes"),5);
