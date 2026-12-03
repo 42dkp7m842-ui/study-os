@@ -6,7 +6,7 @@ const tabIcons={
  review:'M3 3v18h18 M7 17v-4 M12 17V9 M17 17V5',
  more:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'
 };
-const parentTab={day:'week',calendar:'week',focus:'today',settings:'more',habits:'more',music:'more'};
+const parentTab={day:'week',calendar:'week',focus:'today',settings:'more',habits:'more',music:'more',strategy:'more'};
 const positions={};
 const openPanels=new Map();
 function nav(){const active=parentTab[tab]||tab;$('tabs').innerHTML=Object.entries(sections).map(([id,name])=>`<button aria-current="${active===id?'page':'false'}" onclick="go('${id}')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${tabIcons[id]}"/></svg>${name}</button>`).join('')}
@@ -24,7 +24,7 @@ function stopTimer(){const t=state.timer;if(!t)return;const ms=elapsed(t),n=Math
 function clock(ms){const s=Math.floor(Math.max(0,ms)/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function focusClock(){const t=state.timer;return t?clock(elapsed(t))+' 経過'+(t.target?' ／ 残り '+clock(t.target*MIN-elapsed(t)):''):clock((state.breakUntil||0)-Date.now())}
 function focusView(){const t=state.timer;return `<h2>Focus</h2><section class="card"><h3>${esc(t?.title||state.focusDraft?.title||'集中セッション')}</h3>${t?`<strong id="focusClock">${focusClock()}</strong><p>${t.pausedAt?'一時停止中':'計測中'}</p><label>メモ<textarea onchange="state.timer.note=this.value;save()">${esc(t.note||'')}</textarea></label><div class="actions"><button onclick="pauseFocus()">${t.pausedAt?'再開':'一時停止'}</button><button onclick="stopTimer()">終了して記録</button></div>`:state.focusDraft?`<div class="actions">${[5,25,50,90].map(n=>`<button onclick="$('duration').value=${n}">${n}分</button>`).join('')}</div><label>集中時間（分）<input id="duration" type="number" value="25"></label><label><input type="checkbox" id="ready">教材を準備した</label><label><input type="checkbox" id="phone">AppBlockの制限を確認し、スマホを手元から離した</label><button onclick="beginFocus()">計測開始</button>`:`${button('today','今日の教材へ')}<button onclick="mutate(()=>state.breakUntil=Date.now()+5*MIN)">5分休憩</button><strong id="focusClock">${focusClock()}</strong>`}</section>${button('music','音楽')}`}
-function moreView(){return `<h2>その他</h2>${tomorrowPrep()}<div class="card actions">${button('music','音楽')}${button('habits','習慣・ルール')}${button('settings','設定・バックアップ')}</div>`}
+function moreView(){return `<h2>その他</h2>${tomorrowPrep()}<div class="card actions">${button('strategy','合格戦略・受験ロードマップ')}${button('music','音楽')}${button('habits','習慣・ルール')}${button('settings','設定・バックアップ')}</div>`}
 const defaults=['予定時刻に起床','スマホ使用制限','必須学習完了','筋トレ','有酸素運動','翌日の予定確認','7時間の睡眠','学習環境の準備'].map((name,i)=>({id:'h'+i,name,days:i===3?'256':i===4?'13':'0123456',type:''}));
 function habitList(){return state.habits||defaults}
 function editHabit(i){const h=habitList()[i],name=prompt('習慣名',h?.name||'');if(!name)return;const days=prompt('曜日（日0〜土6）',h?.days||'0123456');if(!/^[0-6]+$/.test(days||''))return;const type=prompt('日程タイプ office / remote など（全日程は空欄）',h?.type||'');if(type===null)return;mutate(()=>{state.habits=habitList().slice();state.habits[i]={id:h?.id||uid(),name,days,type}})}
