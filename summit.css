@@ -41,7 +41,7 @@ progress::-moz-progress-bar{background:var(--chart-end)}
 :root[data-theme=dark] .notice.good{background:#203c30;color:#d5ffe3;border-color:#608d76}
 .notice :is(p,small,.fine,.muted,b,strong){color:inherit}
 .summit-hero{position:relative;isolation:isolate;overflow:hidden;min-height:176px;padding:22px 18px 24px;border-radius:18px;margin:0 0 14px;display:flex;flex-direction:column;justify-content:flex-end;border:1px solid var(--edge);background-color:var(--panel);background-image:linear-gradient(90deg,#f5f2eb 0%,#f5f2ebe8 26%,#f5f2eb48 74%),linear-gradient(0deg,#f5f2eb 0%,transparent 45%),url('./summit.jpg');background-size:cover,cover,auto 100%;background-repeat:no-repeat;background-position:center,center,right center}
-:root[data-theme=dark] .summit-hero{background-image:linear-gradient(90deg,#10161e 0%,#10161edc 28%,#10161e15 80%),linear-gradient(0deg,#10161e 0%,transparent 56%),url('./summit.jpg')}
+:root[data-theme=dark] body:not([data-view=today]) .summit-hero{background-image:linear-gradient(90deg,#10161e 0%,#10161edc 28%,#10161e15 80%),linear-gradient(0deg,#10161e 0%,transparent 56%),url('./summit.jpg')}
 .summit-hero .eyebrow{font-size:.72rem;font-weight:650;letter-spacing:.19em;color:var(--link);margin:0 0 6px}
 .summit-hero h2{font-size:clamp(1.8rem,6vw,2.25rem);margin:0 0 7px}
 .summit-hero p{max-width:64%;margin:0;color:var(--text);font-size:.86rem;line-height:1.6;font-weight:550}
@@ -81,7 +81,7 @@ progress::-moz-progress-bar{background:var(--chart-end)}
 :root[data-theme] .now-line{color:var(--schedule-time);font-size:13px;font-weight:700;border-bottom:1px solid var(--accent);padding:3px 0 6px;margin:10px 0}
 :root[data-theme] .agenda-row.secondary:not(.timetable-entry .agenda-row){background:var(--schedule-bg);color:var(--schedule-ink);border-color:var(--schedule-stroke);text-align:left;min-height:48px}
 :root[data-theme] .agenda-row.secondary:not(.timetable-entry .agenda-row) small{color:var(--schedule-sub)}
-:root[data-theme=dark] .summit-hero{background-image:linear-gradient(90deg,#17212c 0%,#17212ce8 28%,#17212c18 80%),linear-gradient(0deg,#17212c 0%,transparent 56%),url('./summit.jpg')}
+:root[data-theme=dark] body:not([data-view=today]) .summit-hero{background-image:linear-gradient(90deg,#17212c 0%,#17212ce8 28%,#17212c18 80%),linear-gradient(0deg,#17212c 0%,transparent 56%),url('./summit.jpg')}
 header,main,nav.tabs{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
 main{overflow-wrap:anywhere}
 .card,.metric,.row>*,.grid>*,.actions>*{min-width:0}
@@ -117,10 +117,10 @@ html{scroll-padding-bottom:calc(90px + env(safe-area-inset-bottom));-webkit-text
 /* Summit Executive — preserve the existing theme tokens and application behavior.
    Mountain photograph: Ali Sabbagh, Snowy Annapurna Range - panorama, CC0.
    https://commons.wikimedia.org/wiki/File:Snowy_Annapurna_Range_-_panorama.jpg */
-:root{--executive-mountain:url("https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Snowy_Annapurna_Range_-_panorama.jpg/1280px-Snowy_Annapurna_Range_-_panorama.jpg");--executive-hero-left:rgba(245,242,235,.96);--executive-hero-mid:rgba(245,242,235,.58);--executive-hero-top:rgba(245,242,235,.35)}
+:root{--executive-mountain:url("https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Snowy_Annapurna_Range_-_panorama.jpg/3840px-Snowy_Annapurna_Range_-_panorama.jpg");--executive-hero-left:rgba(245,242,235,.96);--executive-hero-mid:rgba(245,242,235,.58);--executive-hero-top:rgba(245,242,235,.35)}
 :root[data-theme=dark]{--executive-hero-left:rgba(23,33,44,.94);--executive-hero-mid:rgba(23,33,44,.56);--executive-hero-top:rgba(23,33,44,.38)}
 body[data-view=today]{position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:100vh}
-body[data-view=today]::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:clamp(325px,43vw,460px);pointer-events:none;background-color:var(--canvas);background-image:linear-gradient(to top,var(--canvas) 0%,transparent 43%),linear-gradient(100deg,var(--executive-hero-left) 0%,var(--executive-hero-mid) 38%,transparent 78%),linear-gradient(180deg,var(--executive-hero-top),transparent 52%),var(--executive-mountain),url("./summit.jpg");background-size:cover,cover,cover,cover,cover;background-position:center,center,center,65% center,65% center;background-repeat:no-repeat}
+body[data-view=today]::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:clamp(325px,43vw,460px);pointer-events:none;background-color:var(--canvas);background-image:linear-gradient(to top,var(--canvas) 0%,transparent 43%),linear-gradient(100deg,var(--executive-hero-left) 0%,var(--executive-hero-mid) 38%,transparent 78%),linear-gradient(180deg,var(--executive-hero-top),transparent 52%),var(--executive-mountain);background-size:cover,cover,cover,cover;background-position:center,center,center,65% center;background-repeat:no-repeat}
 body[data-view=today]>header{order:0;background:transparent;padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:8px}
 body[data-view=today]>main{order:1;width:100%;max-width:860px;padding-top:0}
 body[data-view=today]>#embedded-user-guide{order:2;max-width:836px}
@@ -152,4 +152,11 @@ body[data-view=today] .executive-habits p{font-size:13px;color:var(--sub)}
 nav.tabs{box-shadow:none}
 nav.tabs button[aria-current=page]{border-radius:7px;box-shadow:inset 0 2px var(--accent)}
 @media(min-width:700px){body[data-view=today] .executive-overview{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}body[data-view=today] .summit-hero{padding-left:0}}
-@media(max-width:600px){body[data-view=today] .summit-hero{min-height:220px;padding-bottom:20px}body[data-view=today]::before{height:340px;background-position:center,center,center,64% center,64% center}body[data-view=today] .executive-progress .summit-ring{grid-template-columns:92px minmax(0,1fr)}body[data-view=today] .executive-progress .summit-ring>div:first-child{width:92px;height:92px}}
+@media(max-width:600px){body[data-view=today] .summit-hero{min-height:220px;padding-bottom:20px}body[data-view=today]::before{height:340px;background-position:center,center,center,64% center}body[data-view=today] .executive-progress .summit-ring{grid-template-columns:92px minmax(0,1fr)}body[data-view=today] .executive-progress .summit-ring>div:first-child{width:92px;height:92px}}
+
+/* v4: one full-bleed photo layer; explicitly neutralize every legacy hero surface. */
+:root[data-theme] body[data-view=today] #app .summit-hero{background:transparent!important;background-image:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;filter:none;backdrop-filter:none;overflow:visible}
+body[data-view=today] #app .summit-hero::before,body[data-view=today] #app .summit-hero::after{content:none!important;display:none!important}
+body[data-view=today]>header{background:transparent!important;box-shadow:none}
+body[data-view=today]>main{margin:0 auto}
+:root[data-theme=dark] body[data-view=today] .summit-hero h2{color:var(--text)}
