@@ -1,0 +1,261 @@
+:root {
+  color-scheme: light;
+  --bg: #f5f4ef;
+  --card: #fffefa;
+  --ink: #182939;
+  --sub: #52626a;
+  --line: #cdd0c9;
+  --gold: #805f2f;
+  --tint: #ebe9df;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111b25;
+  --card: #192632;
+  --ink: #f2f1e9;
+  --sub: #b7c1c7;
+  --line: #3c4b55;
+  --gold: #ddc199;
+  --tint: #253541;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    15px/1.65 -apple-system,
+    BlinkMacSystemFont,
+    "Helvetica Neue",
+    sans-serif;
+}
+header,
+main,
+nav {
+  max-width: 1100px;
+  margin: auto;
+}
+header,
+.bar,
+nav,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+header,
+.bar {
+  justify-content: space-between;
+}
+header {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 5%;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: 0.18em;
+  font-weight: 650;
+}
+.brand img {
+  width: 38px;
+  border-radius: 8px;
+}
+main {
+  padding: 30px 5% 120px;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0 0 10px;
+}
+h1,
+.number {
+  font:
+    normal clamp(32px, 6vw, 54px)/1.16 Georgia,
+    serif;
+  letter-spacing: -0.025em;
+}
+h2 {
+  font-size: 19px;
+}
+h3 {
+  font-size: 16px;
+}
+.kicker {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--gold);
+  font-weight: bold;
+}
+small,
+.sub {
+  color: var(--sub);
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+  gap: 14px;
+}
+.panel,
+details.record {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 18px;
+  margin: 12px 0;
+}
+.hero {
+  background: #192c3b;
+  color: #fff9e9;
+  padding: 28px;
+  border-left: 4px solid #b89c72;
+  margin: 20px 0;
+}
+.hero small {
+  color: #d8dfdf;
+}
+.hero h2 {
+  font-size: 25px;
+}
+.item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+dl {
+  display: grid;
+  grid-template-columns: minmax(95px, 1fr) 2fr;
+  gap: 6px 14px;
+  margin: 12px 0;
+}
+dt {
+  color: var(--sub);
+}
+dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+button,
+.btn,
+summary,
+select {
+  cursor: pointer;
+}
+button,
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 7px 14px;
+  text-decoration: none;
+  font: inherit;
+}
+button:hover,
+.btn:hover {
+  border-color: var(--gold);
+}
+nav {
+  position: fixed;
+  inset: auto 0 0;
+  flex-wrap: nowrap;
+  justify-content: space-around;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  padding: 6px 2px max(6px, env(safe-area-inset-bottom));
+  z-index: 2;
+}
+nav a {
+  padding: 10px 4px;
+  color: var(--sub);
+  text-decoration: none;
+  font-weight: 600;
+}
+nav a.on {
+  color: var(--ink);
+  box-shadow: inset 0 -3px var(--gold);
+}
+dialog {
+  width: min(650px, 94vw);
+  max-height: 86dvh;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 22px;
+}
+dialog::backdrop {
+  background: #0008;
+}
+label {
+  display: block;
+  font-size: 14px;
+  margin: 10px 0;
+  color: var(--sub);
+}
+input,
+textarea,
+select {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--bg);
+}
+textarea {
+  min-height: 80px;
+}
+.actions {
+  margin: 12px 0;
+}
+.alert {
+  border-left: 3px solid var(--gold);
+  padding: 8px 12px;
+  background: var(--tint);
+}
+.link {
+  color: var(--gold);
+}
+summary {
+  min-height: 44px;
+  padding: 7px 0;
+  font-weight: 650;
+}
+main,
+dialog {
+  overflow-wrap: anywhere;
+}
+pre {
+  white-space: pre-wrap;
+}
+.scroll {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+td,
+th {
+  text-align: left;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+progress {
+  width: 100%;
+  accent-color: var(--gold);
+}
