@@ -1,4 +1,4 @@
-const cacheName = "career-os-shell-v7-return1";
+const cacheName = "career-os-shell-v8-safe-recovery";
 const assets = [
   "../return-nav.js",
   "../personal-cloud-sync.mjs",
