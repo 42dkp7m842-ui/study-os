@@ -119,9 +119,7 @@ const button = (a, label, attrs = "") =>
 const profile = () => data.profile[0] || {},
   phase = (id) => data.phases.find((p) => p.id === id)?.title || "未設定",
   next = () =>
-    data.road
-      .filter((r) => r.status !== "達成" && r.plan)
-      .sort((a, b) => a.plan.localeCompare(b.plan))[0];
+    journeySort(journeyGroups()).find(r=>r.status!=="達成"&&r.status!=="延期"&&r.plan);
 function gateStatus(r) {
   const v=[r.gate1,r.gate2,r.gate3,r.gate4];
   if(r.eligible==="不足"||v.includes("不足")) return "条件不足・保留";
@@ -204,7 +202,7 @@ function milestoneGroups(rows,manual=[]){
  function join(a,b){const x=root(a),y=root(b);if(x!==y)roots.set(y,x)}
  for(const r of rows){
   const recurring=["年間","四半期","月間"].includes(r.period),span=recurring?(r.period==="年間"?r.plan?.slice(0,4):r.period==="四半期"&&r.plan?r.plan.slice(0,4)+"Q"+Math.ceil(Number(r.plan.slice(5,7))/3):r.plan?.slice(0,7)):"";
-  const name=milestoneName(r),key=name+"|"+(recurring?(r.period+":"+(span||r.id)):"milestone");
+  const name=milestoneName(r),attempt=/:exam$/.test(name)&&r.plan?":"+r.plan.slice(0,4):"",key=name+"|"+(recurring?(r.period+":"+(span||r.id)):"milestone"+attempt);
   if(name&&seen.has(key))join(seen.get(key),r.id);else seen.set(key,r.id);
  }
  for(const ids of Array.isArray(manual)?manual:[]){if(!Array.isArray(ids))continue;const live=ids.filter(id=>roots.has(id));for(const id of live.slice(1))join(live[0],id)}
@@ -239,7 +237,7 @@ function resetManualGroups(){if(!confirm("手動でまとめた表示だけを�
 function milestoneTimeline(rows,compact=false){
  const all=journeySort(journeyGroups()),ids=new Set(rows.map(r=>r.id)),sorted=all.filter(g=>g.members.some(m=>ids.has(m.id)));
  const dependency=taxSequence(data);
- const blockedGroup=r=>r.parents.some(id=>data.road.find(p=>p.id===id)?.status!=="達成")||(!dependency.passed&&r.members.some(m=>dependency.exams.some(x=>x.id===m.id)||m.id===dependency.admission?.id));
+ const blockedGroup=r=>r.parents.some(id=>data.road.find(p=>p.id===id)?.status!=="達成")||(!(dependency.passed&&dependency.results.length===1&&dependency.limit&&dependency.result<dependency.limit)&&r.members.some(m=>dependency.exams.some(x=>x.id===m.id)||m.id===dependency.admission?.id));
  const current=all.find(r=>r.status==="進行中"&&!blockedGroup(r))||all.find(r=>r.status!=="達成"&&r.status!=="延期"&&!blockedGroup(r));
  const nextStep=all.find(r=>r.id!==current?.id&&r.status!=="達成"&&r.status!=="延期"&&r.plan&&(!current||all.indexOf(r)>all.indexOf(current)));
  const done=all.filter(r=>r.status==="達成").length,percent=all.length?Math.round(100*done/all.length):0;
