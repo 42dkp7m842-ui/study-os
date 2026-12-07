@@ -21,6 +21,7 @@ export const titles = {
   prep: "独立準備",
   business: "事業モデル",
   review: "四半期レビュー",
+  monthly: "月次レビュー",
   funds: "資金計画",
 };
 const states = "未着手|進行中|達成|延期";
@@ -38,6 +39,12 @@ export const forms = {
     ["issue", "重要課題", "memo"],
     ["focus", "最重要資格目標"],
     ["mission", "事業領域・長期目標", "memo"],
+    ["focus90", "90日間の最重要目標"],
+    ["focusStart", "重点期間の開始日", "date"],
+    ["focusEnd", "重点目標の期限", "date"],
+    ["focusMeasure", "達成条件・測定指標", "memo"],
+    ["focusAction", "今週の具体的な行動", "memo"],
+    ["notNow", "今はやらないこと", "memo"],
   ],
   phases: [
     ["title", "フェーズ名"],
@@ -118,6 +125,12 @@ export const forms = {
   decision: [
     ["title", "シナリオ"],
     ["eligible", "必須条件", "未確認|充足|不足"],
+    ["gate1", "資格・実務経験などの前提条件", "未確認|充足|不足|対象外"],
+    ["gate2", "費用・生活資金・収入の条件", "未確認|充足|不足|対象外"],
+    ["gate3", "学習・健康・生活との両立", "未確認|充足|不足|対象外"],
+    ["gate4", "求人・進学・独立の具体的な根拠", "未確認|充足|不足|対象外"],
+    ["gateEvidence", "条件の根拠・不足時の次の行動", "memo"],
+    ["gateDate", "再検討日", "date"],
     ...axes.flatMap((a, i) => [
       ["s" + i, a + " 評価", "1|2|3|4|5"],
       ["e" + i, a + " 根拠"],
@@ -190,6 +203,14 @@ export const forms = {
       "次の四半期の重点",
       "中止・延期する目標",
     ].map((v, i) => ["r" + i, v, "memo"]),
+  ],
+  monthly: [
+    ["title", "対象月（YYYY-MM）"],
+    ["result", "今月の成果・記録に基づく実績", "memo"],
+    ["pace", "学習ペース・残り時間・達成見込み", "memo"],
+    ["cause", "最も大きな障害", "memo"],
+    ["action", "来月の最重要行動", "memo"],
+    ["stop", "中止・延期・削減すること", "memo"],
   ],
   funds: [
     ["title", "項目"],
@@ -303,6 +324,7 @@ export function valid(s) {
   }
   if (s?.schema !== "career-os" || s.version !== 2)
     fail("対応していない形式・バージョンです");
+  s.monthly ??= [];
   if (
     !Array.isArray(s.weights) ||
     s.weights.length !== 7 ||
@@ -353,6 +375,8 @@ export function valid(s) {
         )
           fail(label + " の参照先がありません");
       }
+      if (k === "monthly" && !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.title)) fail("月次は YYYY-MM で指定してください");
+      if (k === "profile" && r.focusStart && r.focusEnd && r.focusStart > r.focusEnd) fail("重点期間の終了日を確認してください");
       if (k === "review" && !/^\d{4}-Q[1-4]$/.test(r.title))
         fail("四半期は YYYY-Q1〜Q4 で指定してください");
       if ((k === "pay" || k === "phases") && +r.start > +r.end)
@@ -377,6 +401,7 @@ export function valid(s) {
     )
       fail("同一シナリオ内で給与期間が重複しています");
   }
+  if (new Set(s.monthly.map(r=>r.title)).size !== s.monthly.length) fail("この月は登録済みです");
   recalc(s.road);
   return s;
 }
