@@ -1,0 +1,20 @@
+name: Safe sync recovery tests
+on:
+  pull_request:
+    paths:
+      - 'personal-cloud-sync.mjs'
+      - 'sw.js'
+      - 'career-os/sw.js'
+      - 'tests/safe-sync-recovery.test.mjs'
+      - '.github/workflows/safe-sync-recovery.yml'
+  push:
+    branches: ['fix/safe-device-sync-recovery']
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --check personal-cloud-sync.mjs && node --check sw.js && node --check career-os/sw.js
+      - run: node --test tests/safe-sync-recovery.test.mjs
