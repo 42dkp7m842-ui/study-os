@@ -8,6 +8,7 @@ import {
   business,
   payroll,
 } from "./model.js";
+import {mountPersonalSync} from "../personal-cloud-sync.mjs";
 const key = "career-os.data.v1",
   draftKey = "career-os.edit.v1",
   themeKey = "career-os.theme",
@@ -649,6 +650,7 @@ function save(next, restore = false) {
   raw = json;
   broken = false;
   render();
+  window.dispatchEvent(new Event("personal-os-saved"));
 }
 function exportFile(name, value) {
   const url = URL.createObjectURL(
@@ -1024,6 +1026,16 @@ window.addEventListener("storage", (e) => {
   if (e.key === key && !dialog.open) location.reload();
 });
 render();
+mountPersonalSync({
+ scope:"career",
+ read:()=>{if(broken||store.getItem(key)!==raw)throw Error("端末データを再読み込みしてください。");return structuredClone(data)},
+ validate:v=>{valid(structuredClone(v));},
+ empty:v=>!Object.keys(forms).some(k=>Array.isArray(v[k])&&v[k].length),
+ safe:()=>!broken&&!dialog.open&&!document.activeElement?.closest("#app input,#app select,#app textarea,#app [contenteditable]"),
+ autoPull:()=>route()==="home"&&!store.getItem(draftKey),
+ apply:v=>{if(store.getItem(draftKey))throw Error("入力途中の下書きがあります。保存してから取り込んでください。");save(v,true)},
+ mount:root=>{app.after(root);const update=()=>{root.hidden=route()!=="settings"};window.addEventListener("hashchange",update);update()}
+});
 if ("serviceWorker" in navigator)
   navigator.serviceWorker
     .register("./sw.js", { updateViaCache: "none" })
