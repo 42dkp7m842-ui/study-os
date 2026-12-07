@@ -285,3 +285,20 @@ html[data-theme="dark"] .milestone-panel{--journey-complete:#9bc9ae;--journey-cu
 .sequence-grid>div:not(.sequence-arrow){border:1px solid var(--line);background:var(--tint);padding:12px;border-radius:6px;min-width:0}
 .sequence-grid small,.sequence-grid b{display:block}.sequence-grid b{font-size:clamp(14px,4vw,20px);font-variant-numeric:tabular-nums}.sequence-arrow{text-align:center;color:var(--gold)}
 @media(max-width:420px){.milestone-panel{padding:13px}.journey-list li{gap:8px}.journey-entry{padding:9px}.sequence-grid>div:not(.sequence-arrow){padding:8px}}
+
+/* Matching reverse launcher, accessible in every career route. */
+body>header{position:sticky;top:0;z-index:4;background:var(--bg);padding-top:calc(10px + env(safe-area-inset-top));gap:8px}
+.career-header-actions{display:flex;align-items:center;gap:7px;min-width:0}
+a.study-launch{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:7px 11px;background:#244739;border:1px solid #789586;border-radius:7px;color:#fffdf8;text-decoration:none;flex:none}
+.study-launch>svg{width:23px;height:23px;flex:none;color:#d7e6d4}
+.study-launch>span{display:grid;gap:2px;line-height:1.15}
+.study-launch strong{font:600 15px Georgia,serif;letter-spacing:.045em;white-space:nowrap}
+.study-launch small{font-size:9px;color:#d7e6d4;white-space:nowrap}
+.study-launch>svg.study-launch-arrow{width:15px;height:15px}
+html[data-theme="dark"] a.study-launch{background:#253542;color:#f8e5c6;border-color:#b99c70}
+html[data-theme="dark"] .study-launch small,html[data-theme="dark"] .study-launch>svg{color:#e5c99b}
+.study-launch:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.study-launch:active{transform:translateY(1px)}
+.career-header-actions #theme{min-height:44px;padding:6px 9px;font-size:12px;white-space:nowrap}
+@media(max-width:520px){body>header{padding-inline:10px}.brand{gap:6px;font-size:12px;letter-spacing:.07em;white-space:nowrap}.brand img{width:27px}.career-header-actions{gap:5px}a.study-launch{padding:6px 7px;gap:5px}.study-launch strong{font-size:13px}.study-launch>svg{width:19px;height:19px}.study-launch>svg.study-launch-arrow{width:12px;height:12px}.career-header-actions #theme{padding:5px 6px;font-size:11px}}
+@media(max-width:355px){.study-launch>svg.study-launch-arrow{display:none}.brand img{width:23px}.brand{font-size:11px}.career-header-actions #theme{font-size:10px}}
