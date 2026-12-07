@@ -29,7 +29,7 @@ export function mountPersonalSync(adapter){
  const scope=adapter.scope;if(!["career","study"].includes(scope))throw Error("同期対象が不正です");
  const prefKey="personal-os-sync-v1:"+scope;let pref={};try{pref=JSON.parse(localStorage.getItem(prefKey)||"{}")||{}}catch{}
  const persist=v=>{localStorage.setItem(prefKey,JSON.stringify(v));pref=v};
- const root=document.createElement("details");root.id="personal-cloud-sync";root.className="card panel";root.style.cssText="width:calc(100% - 32px);max-width:836px;margin:12px auto 24px;box-sizing:border-box;overflow-wrap:anywhere";
+ const root=document.createElement("details");root.id="personal-cloud-sync";root.className="card panel";root.style.cssText="width:calc(100% - 32px);max-width:836px;margin:12px auto calc(112px + env(safe-area-inset-bottom, 0px));box-sizing:border-box;overflow-wrap:anywhere;order:1";
  const make=(tag,text,parent=root)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el};
  make("summary","端末同期・クラウドバックアップ").style.cssText="min-height:44px;cursor:pointer;align-content:center;font-weight:700";
  const status=make("p","未接続：端末内保存を継続");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
@@ -43,12 +43,14 @@ export function mountPersonalSync(adapter){
  const start=button("同期を開始／今すぐ同期",()=>sync(true));
  const pull=button("クラウドのデータを取り込む",()=>resolvePending("pull"));
  const push=button("端末のデータをクラウドに採用",()=>resolvePending("push"));
- button("端末・クラウドの控えを保存",()=>download(scope,{format:"personal-os-sync-backup-v1",scope,local:adapter.read(),remote:pending?.remote?.value??null}));
- button("同期前の控えを取得",async()=>{const v=await snapshotDB(scope);if(!v)throw Error("同期前の控えはまだありません");download(scope,v)});
+ button("現在の端末データをJSON保存",()=>download(scope,adapter.read()));
+ const remoteBackup=button("保留中のクラウドデータをJSON保存",()=>{if(!pending?.remote)throw Error("保留中のクラウドデータがありません");download(scope+"-cloud",pending.remote.value)});
+ button("同期前の端末データを取得",async()=>{const v=await snapshotDB(scope);if(!v)throw Error("同期前の控えはまだありません");download(scope+"-before-sync",v.local)});
+ button("同期前のクラウド控えを取得",async()=>{const v=await snapshotDB(scope);if(!v?.remote)throw Error("以前のクラウド控えはまだありません");download(scope+"-cloud-before-sync",v.remote)});
  const logout=button("同期停止・ログアウト",async()=>{if(busy||booting)return;epoch++;persist({...pref,enabled:false});await sdk.signOut(auth);user=null;pending=null;draw();message("同期停止。端末データは保持しています。")});
  const link=make("a","Firebase Console（権限・無料枠）");link.href="https://console.firebase.google.com/";link.target="_blank";link.rel="noopener noreferrer";
  const message=s=>{status.textContent=s;draw()};
- function draw(){email.hidden=pwd.hidden=login.hidden=!!user;start.hidden=logout.hidden=!user;pull.hidden=!(user&&pending&&["initial","pull","conflict"].includes(pending.kind));push.hidden=!(user&&pending&&pending.kind==="conflict");for(const b of [login,start,pull,push,logout])b.disabled=busy||booting}
+ function draw(){email.hidden=pwd.hidden=login.hidden=!!user;start.hidden=logout.hidden=!user;pull.hidden=!(user&&pending&&["initial","pull","conflict"].includes(pending.kind));push.hidden=!(user&&pending&&pending.kind==="conflict");remoteBackup.hidden=!pending?.remote;for(const b of [login,start,pull,push,logout])b.disabled=busy||booting}
  const style=document.createElement("style");style.textContent="#personal-cloud-sync[hidden],#personal-cloud-sync [hidden]{display:none!important}#personal-cloud-sync input{width:100%;box-sizing:border-box;margin-top:8px;font-size:16px;min-height:44px}#personal-cloud-sync small{display:block;margin:6px 0}";document.head.append(style);
  adapter.mount(root);draw();
  async function init(){if(sdk)return;const [a,b,d]=await Promise.all([import(BASE+"firebase-app.js"),import(BASE+"firebase-auth.js"),import(BASE+"firebase-firestore.js")]);const app=a.initializeApp(firebaseConfig,"personal-os-sync");auth=b.getAuth(app);db=d.getFirestore(app);sdk={...b,...d};await auth.authStateReady()}
