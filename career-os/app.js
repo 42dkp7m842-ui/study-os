@@ -8,7 +8,7 @@ import {
   business,
   payroll,
 } from "./model.js";
-import {mountPersonalSync} from "../personal-cloud-sync.mjs";
+
 const key = "career-os.data.v1",
   draftKey = "career-os.edit.v1",
   themeKey = "career-os.theme",
@@ -1026,7 +1026,7 @@ window.addEventListener("storage", (e) => {
   if (e.key === key && !dialog.open) location.reload();
 });
 render();
-mountPersonalSync({
+import("../personal-cloud-sync.mjs").then(({mountPersonalSync})=>mountPersonalSync({
  scope:"career",
  read:()=>{if(broken||store.getItem(key)!==raw)throw Error("端末データを再読み込みしてください。");return structuredClone(data)},
  validate:v=>{valid(structuredClone(v));},
@@ -1035,7 +1035,7 @@ mountPersonalSync({
  autoPull:()=>route()==="home"&&!store.getItem(draftKey),
  apply:v=>{if(store.getItem(draftKey))throw Error("入力途中の下書きがあります。保存してから取り込んでください。");save(v,true)},
  mount:root=>{app.after(root);const update=()=>{root.hidden=route()!=="settings"};window.addEventListener("hashchange",update);update()}
-});
+})).catch(e=>console.warn("Cloud sync unavailable; local data retained",e));
 if ("serviceWorker" in navigator)
   navigator.serviceWorker
     .register("./sw.js", { updateViaCache: "none" })
