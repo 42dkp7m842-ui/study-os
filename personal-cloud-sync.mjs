@@ -9,7 +9,8 @@ const ownerUid='mSfrjoVothZeXox5dvUahlMR5Q42';
 const BASE="https://www.gstatic.com/firebasejs/12.11.0/", LIMIT=3*1024*1024;
 const bytes=s=>new TextEncoder().encode(s).length;
 const canonical=v=>v===null||typeof v!=="object"?JSON.stringify(v):Array.isArray(v)?"["+v.map(canonical).join(",")+"]":"{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canonical(v[k])).join(",")+"}";
-const same=(a,b)=>canonical(a)===canonical(b);
+const normalize=v=>JSON.parse(JSON.stringify(v));
+const same=(a,b)=>canonical(normalize(a))===canonical(normalize(b));
 const digest=async v=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical(v))))).map(n=>n.toString(16).padStart(2,"0")).join("");
 function split(s){const a=[];for(let i=0;i<s.length;){let end=Math.min(i+100000,s.length);if(end<s.length&&/[\uD800-\uDBFF]/.test(s[end-1]))end--;a.push(s.slice(i,end));i=end}return a}
 export function syncDecision(local,remote,base,manual){
@@ -51,7 +52,7 @@ export function mountPersonalSync(adapter){
  const style=document.createElement("style");style.textContent="#personal-cloud-sync[hidden],#personal-cloud-sync [hidden]{display:none!important}#personal-cloud-sync input{width:100%;box-sizing:border-box;margin-top:8px;font-size:16px;min-height:44px}#personal-cloud-sync small{display:block;margin:6px 0}";document.head.append(style);
  adapter.mount(root);draw();
  async function init(){if(sdk)return;const [a,b,d]=await Promise.all([import(BASE+"firebase-app.js"),import(BASE+"firebase-auth.js"),import(BASE+"firebase-firestore.js")]);const app=a.initializeApp(firebaseConfig,"personal-os-sync");auth=b.getAuth(app);db=d.getFirestore(app);sdk={...b,...d};await auth.authStateReady()}
- async function local(){const v=adapter.read();adapter.validate(v);const text=JSON.stringify(v);if(bytes(text)>LIMIT)throw Error("同期対象が3 MiBを超えています。JSONを保存してください。");return {value:v,text,hash:await digest(v)}}
+ async function local(){const v=normalize(adapter.read());adapter.validate(v);const text=JSON.stringify(v);if(bytes(text)>LIMIT)throw Error("同期対象が3 MiBを超えています。JSONを保存してください。");return {value:v,text,hash:await digest(v)}}
  function fail(e){if(e?.code==="resource-exhausted")retryAfter=Date.now()+3600000;message("同期停止・端末データ保持："+(e?.code==="permission-denied"?"FirebaseのアクセスルールにStudy OS・CAREER OSの許可が必要です。":e?.message||String(e)))}
  function refs(){const uid=user.uid,meta=sdk.doc(db,"users",uid,"learningApps",scope),part=i=>sdk.doc(db,"users",uid,"learningApps",scope,"chunks",String(i));return {meta,part}}
  async function readRemote(tx,meta,part){const snap=await tx.get(meta);if(!snap.exists())return null;const h=snap.data();if(h.schema!==1||typeof h.revision!=="string"||!Number.isInteger(h.parts)||h.parts<1||h.parts>40||!Number.isInteger(h.bytes)||h.bytes<0||h.bytes>LIMIT)throw Error("クラウド形式が不正です");
@@ -65,7 +66,7 @@ export function mountPersonalSync(adapter){
  busy=true;lastRun=Date.now();const e=epoch;draw();message("同期中…");
  try{
   const l=await local(),{meta,part}=refs(),base=pref.base;
-  let r=await sdk.runTransaction(db,async tx=>{const header=await tx.get(meta);if(base&&header.exists()&&header.data().revision===base.revision&&l.hash===base.hash)return {kind:"done",base};const remote=await readRemote(tx,meta,part);const kind=syncDecision(l.hash,remote,base,manual);if(kind==="push"&&!adapter.empty(l.value))return {kind:"done",base:put(tx,meta,part,l,remote)};return {kind,remote}});
+  let r=await sdk.runTransaction(db,async tx=>{const header=await tx.get(meta);if(base&&header.exists()&&header.data().revision===base.revision&&l.hash===base.hash)return {kind:"done",base};const remote=await readRemote(tx,meta,part);const kind=syncDecision(l.hash,remote,base,manual);if(kind==="push"&&!adapter.empty(l.value)){if(!pref.enabled&&!manual)return {kind:"wait"};return {kind:"done",base:put(tx,meta,part,l,remote)}};return {kind,remote}});
   if(e!==epoch)return;
   if(r.kind==="first"){
    if(adapter.empty(l.value))return message("空の端末データは送信しません。先にiPhoneの登録データを準備してください。");
@@ -94,12 +95,12 @@ export function mountPersonalSync(adapter){
   const {meta,part}=refs();const result=await sdk.runTransaction(db,async tx=>{const r=await readRemote(tx,meta,part);if(!r||r.revision!==p.remote.revision||r.hash!==p.remote.hash)throw Error("クラウドが変更されました。同期をやり直してください。");return mode==="push"?put(tx,meta,part,l,r):{revision:r.revision,hash:r.hash}});
   if(mode==="pull"){
    if(!adapter.safe()||!same(adapter.read(),l.value))throw Error("端末が変更されました。取り込みを中止しました。");
-   adapter.apply(structuredClone(p.remote.value));const applied=await local();if(applied.hash!==result.hash){persist({enabled:false,base:null});pending=null;return message("取り込み後に互換変換がありました。内容を確認して再同期してください。")}
+   adapter.apply(structuredClone(p.remote.value));const applied=await local();if(applied.hash!==result.hash){persist({enabled:false,base:result});pending=null;return message("取り込み完了。互換変換後の内容を確認し、問題なければ再度同期を開始してください。")}
   }
   complete(result);
  }catch(e){pending=null;throw e}finally{busy=false;draw()}
  }
- function tick(){if(document.visibilityState==="visible")sync(false).catch(fail)}
+ function tick(){if(document.visibilityState!=="visible")return;if(pending?.kind==="pull"&&pref.enabled&&!busy&&adapter.safe()&&adapter.autoPull()){resolvePending("pull",true).catch(fail);return}sync(false).catch(fail)}
  function changed(){clearTimeout(timer);timer=setTimeout(tick,1500)}
  window.addEventListener("online",tick);document.addEventListener("visibilitychange",tick);window.addEventListener("personal-os-saved",changed);setInterval(tick,120000);
  if(pref.enabled||pref.base){booting=true;init().then(()=>{if(auth.currentUser?.uid===ownerUid){user=auth.currentUser;epoch++;message("接続済み：端末保存を優先")}else message("再ログインしてください")}).catch(fail).finally(()=>{booting=false;draw();tick()})}
