@@ -61,12 +61,12 @@ function goalDashboard(){
 
 function goalToday(){
  if(selected!==today())return '';
- const goals=goalList().filter(g=>!g.done&&goalDateOK(g.date)).map(g=>({g,m:goalCalculate(g,state.logs,today(),weekStart(today()))})).sort((a,b)=>a.m.days-b.m.days).slice(0,3);
+ const goals=goalList().filter(g=>!g.done&&goalDateOK(g.date)).map(g=>({g,m:goalCalculate(g,state.logs,today(),weekStart(today()))})).filter(({g})=>g.subject).sort((a,b)=>a.m.days-b.m.days).slice(0,1);
  const day=state.goalControl?.days?.[selected]||{},mode=['normal','minimum','recovery'].includes(day.mode)?day.mode:'normal';
- let ref={};try{ref=JSON.parse(localStorage.getItem('career-focus-v1.reference')||'{}')||{}}catch{}
+ 
  const advice={'スマホ':'AppBlockを有効にしてスマホを手元から離す。','疲労・体調':'休養を優先し、復帰予定を確認する。','残業・仕事':'15分から再開し、必要なら振替を行う。','計画過多':'翌週の必須枠と実績を見直す。','予定外の用事':'空き時間を登録し、振替を確認する。','教材が難しい':'最小の1問を解き、誤答を復習する。','その他':'次の具体的な一手を決める。'};
- return '<section class="card goal-panel"><div class="row"><div><small class="goal-kicker">STRATEGIC FOCUS</small><h3>'+esc(ref.focus90?.title||ref.qualification||'目標までのカウントダウン')+'</h3></div><button class="secondary" onclick="go(\'strategy\')">全目標 ↗</button></div>'+
- (goals.length?'<div class="goal-counts">'+goals.map(({g,m})=>'<div><small>'+esc(g.label)+'</small><strong>'+esc(m.days<0?'超過 '+(-m.days):m.days===0?'本日':m.days+'日')+'</strong></div>').join('')+'</div>':'<p class="muted">目標日を設定すると残り日数が表示されます。</p>')+
+ return '<section class="card goal-panel"><div class="row"><div><h3>直近の学習目標</h3></div><button class="secondary" onclick="go(\'strategy\')">全目標</button></div>'+
+ (goals.length?goals.map(({g,m})=>'<p class="focus-brief">'+esc(g.label)+' · <strong>'+esc(m.days<0?'期限超過 '+(-m.days)+'日':m.days===0?'本日':'あと '+m.days+'日')+'</strong><small>'+esc(m.status)+(m.need!==null?' · 必要 '+esc(goalMinutes(m.need))+'/週':'')+(m.average!==null?' · 実績 '+esc(goalMinutes(m.average))+'/週':'')+'</small></p>').join(''):'<p class="muted">目標日を設定してください。</p>')+
  '<details><summary>実行モード・If–Then</summary><div class="goal-modes">'+[['normal','通常'],['minimum','最低限'],['recovery','休養・復帰']].map(([k,l])=>'<button class="secondary" aria-pressed="'+(mode===k)+'" onclick="goalDay(\'mode\',\''+k+'\')">'+l+'</button>').join('')+'</div><p>'+({normal:'通常の計画を実行。',minimum:'まず1問または15分。',recovery:'睡眠・体調を優先し、復帰日を決める。'}[mode])+'</p>'+
  (mode==='minimum'?'<button onclick="goalFocus()">15分の集中準備</button>':mode==='recovery'?'<button class="secondary" onclick="go(\'week\')">予定・復帰を確認</button>':'')+
  '<label>今日の主な障害<select onchange="goalDay(\'cause\',this.value)"><option value="">未記録</option>'+Object.keys(advice).map(c=>'<option '+(day.cause===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label><p>'+esc(advice[day.cause]||'始めるのが面倒なら、まず教材を開く。')+'</p><a href="shortcuts://run-shortcut?name=StudyOS-AppBlock">AppBlockを開く ↗</a><label>次の具体的な一手<input maxlength="300" value="'+esc(day.next||'')+'" onchange="goalDay(\'next\',this.value)" placeholder="例：明日20時にMCQを1問"></label><small>モード選択で既存の予定や必須目標を勝手に変更しません。</small></details></section>';
