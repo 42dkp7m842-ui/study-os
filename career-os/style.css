@@ -259,3 +259,29 @@ progress {
   width: 100%;
   accent-color: var(--gold);
 }
+
+/* Career journey: current position is visually distinct from past and future. */
+.milestone-panel{padding:20px;--journey-complete:#34654e;--journey-current:#805f2f}
+html[data-theme="dark"] .milestone-panel{--journey-complete:#9bc9ae;--journey-current:#ddc199}
+.journey-current{background:#192c3b;color:#fff9e9;border-left:4px solid #b89c72;padding:17px 18px;margin:12px 0 18px;border-radius:6px}
+.journey-current small{color:#e2cba7;letter-spacing:.08em;font-size:11px;font-weight:650}
+.journey-current h3{font-size:21px;margin:6px 0}.journey-current p{margin:0 0 8px}
+.journey-progress{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--sub);margin-bottom:5px}
+.milestone-panel progress{display:block;width:100%;height:8px;accent-color:var(--gold)}
+.journey-list{list-style:none;padding:8px 0 0 0;margin:14px 0}
+.journey-list li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:12px;position:relative;padding-bottom:14px}
+.journey-list li:not(:last-child)::before{content:"";position:absolute;left:12px;top:21px;bottom:-4px;border-left:1px solid var(--line)}
+.journey-list li.journey-done:not(:last-child)::before{border-color:var(--journey-complete)}
+.journey-dot{width:24px;height:24px;display:grid;place-items:center;border:1.5px solid var(--line);background:var(--card);border-radius:50%;z-index:1;margin-top:10px;font-weight:700;font-size:13px;color:var(--sub)}
+.journey-done .journey-dot{color:var(--journey-complete);border-color:var(--journey-complete)}
+.journey-now .journey-dot{border:2px solid var(--journey-current);color:var(--journey-current);box-shadow:0 0 0 4px var(--tint)}
+.journey-entry{padding:10px 13px;border:1px solid var(--line);border-radius:6px;min-width:0}
+.journey-now .journey-entry{border-color:var(--journey-current);border-left-width:3px;background:var(--tint)}
+.journey-done .journey-entry{border-left:2px solid var(--journey-complete)}
+.journey-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;font-size:11px;color:var(--sub);font-variant-numeric:tabular-nums}
+.journey-now .journey-meta span:last-child{font-weight:750;color:var(--gold)}.journey-done .journey-meta span:last-child{color:var(--journey-complete)}
+.journey-entry h3{margin:5px 0;font-size:16px}.journey-entry .actions{margin:7px 0 0}.journey-entry button{min-height:44px;font-size:12px;padding:5px 12px}
+.sequence-grid{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr);gap:8px;align-items:center;margin:14px 0}
+.sequence-grid>div:not(.sequence-arrow){border:1px solid var(--line);background:var(--tint);padding:12px;border-radius:6px;min-width:0}
+.sequence-grid small,.sequence-grid b{display:block}.sequence-grid b{font-size:clamp(14px,4vw,20px);font-variant-numeric:tabular-nums}.sequence-arrow{text-align:center;color:var(--gold)}
+@media(max-width:420px){.milestone-panel{padding:13px}.journey-list li{gap:8px}.journey-entry{padding:9px}.sequence-grid>div:not(.sequence-arrow){padding:8px}}
