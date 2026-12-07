@@ -342,6 +342,7 @@ function timetableEntry(date,row,item){
       <small>${esc(row.category)} · ${esc(row.label)}${detail}</small>
     </button>
     <select class="quick-status" aria-label="${esc(row.name)}の実施状況" data-date="${date}" data-item="${separate?'':esc(item.id)}" data-key="${esc(key)}" data-start="${row.start}" data-end="${row.end}" data-task="${esc(taskId)}" data-subject="${esc(row.category)}" data-title="${esc(row.name)}" onchange="saveTimetableStatus(this)">${options}</select>
+    ${row.category==='簿記論'&&date===today()?`<div class="bookkeeping-bridge" data-bookkeeping-date="${date}"><a href="https://42dkp7m842-ui.github.io/bookkeeping-lab/#dailySteps">今日の簿記論演習へ →</a><small data-bookkeeping-progress>進捗未確認（演習履歴を同期してください）</small></div>`:''}
   </div>`;
 }
 function saveTimetableStatus(field){
