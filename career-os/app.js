@@ -245,82 +245,28 @@ function milestoneTimeline(rows,compact=false){
  if(compact){const i=sorted.findIndex(r=>r.id===current?.id);shown=i<0?sorted.slice(0,5):sorted.slice(Math.max(0,i-1),Math.max(0,i-1)+5)}
  return '<section class="panel milestone-panel"><p class="kicker">CAREER JOURNEY</p><h2>現在地と次の到達地点</h2><div class="journey-current"><small>YOU ARE HERE · 現在地</small><h3>'+esc(phase(profile().phase))+'</h3><p>'+esc(current?.title||(all.length&&done===all.length?"全目標達成":"進行中の目標を設定してください"))+'</p><small>次の目標：'+esc(nextStep?.title||"未設定")+'</small></div><div class="journey-progress"><span>達成済み '+done+' / '+all.length+' 件</span><b>'+percent+'%</b></div><progress value="'+done+'" max="'+Math.max(1,all.length)+'"></progress><ol class="journey-list">'+shown.map(r=>{const isNow=r.id===current?.id,completed=r.status==="達成",blocked=blockedGroup(r),days=careerDays(r.plan), overdue=!completed&&days!==null&&days<0;const tag=completed?"達成済み":isNow?"現在の重点":r.status==="延期"?"延期":blocked?"前提条件待ち":r.id===nextStep?.id?"次の目標":r.status==="進行中"?"進行中":"予定";return '<li class="'+(completed?"journey-done":isNow?"journey-now":"journey-future")+'"><span class="journey-dot" aria-hidden="true">'+(completed?"✓":isNow?"●":"")+'</span><div class="journey-entry"><div class="journey-meta"><span>'+esc(r.dates.length>1?"予定日相違："+r.dates.join(" / "):r.plan||"日付未設定")+'</span><span>'+esc(tag)+'</span></div><h3>'+esc(r.title)+'</h3><small>'+esc([ageAt(r.plan),completed?(r.actual?"達成日 "+r.actual:"達成日未登録"):r.dates.length>1?"期限要確認":days===null?"":overdue?"期限超過 "+(-days)+"日":"あと "+days+"日",blocked&&!completed?"前提条件未達":"",overdue&&isNow?"期限超過":"",r.phase?phase(r.phase):""].filter(Boolean).join(" · "))+'</small>'+(r.members.length>1?'<p class="sub">元の記録 '+r.members.length+'件を統合表示</p>':"")+milestoneDetail(r,compact)+'</div></li>'}).join("")+'</ol>'+(!shown.length?"<p>マイルストーンを登録してください。</p>":"")+(compact?link("#road","全ロードマップを見る"):'<div class="actions">'+button("new","＋ 目標追加",'data-kind="road"')+button("resetGroups","手動統合を解除")+'</div>')+'<small>現在の重点は達成状況・依存関係から抽出。同じ目標は1件として集計。元の記録は保持し、日程や状態に相違があれば詳細で確認できます。税法合格は大学院より前の順序で表示（実日付は変更しません）。</small></section>';
 }
+function disclosure(title,html){return '<details class="panel quiet-detail"><summary>'+esc(title)+'</summary>'+html+'</details>'}
 function home() {
-  const p = profile(),
-    d = p.launch
-      ? Math.max(
-          0,
-          Math.round((Date.parse(p.launch) - Date.parse(today)) / 86400000),
-        )
-      : null,
-    age = p.birth
-      ? date.getFullYear() -
-        Number(p.birth.slice(0, 4)) -
-        Number(today.slice(5) < p.birth.slice(5))
-      : null;
-  return (
-    (!data.profile.length
-      ? '<p class="alert">個人用初期データを取り込むと、ここに自分の計画が表示されます。 ' +
-        link("#settings", "初期設定へ") +
-        "</p>"
-      : "") +
-    '<section class="hero"><small>今月の戦略的優先事項</small><h2>' +
-    esc(p.priority || "今月集中することを決める") +
-    "</h2><small>" +
-    esc(phase(p.phase)) +
-    '</small></section>' + milestoneTimeline(data.road,true) + taxSequencePanel() + careerFocus(p) + '<div class="grid">' +
-    panel(
-      "独立まで",
-      '<div class="number">' +
-        (d === null ? "—" : fmt(d)) +
-        " <small>日</small></div><p>" +
-        esc(
-          d === null
-            ? "目標日を設定"
-            : "約" + fmt(d / 365.2425) + "年 · " + p.launch,
-        ) +
-        "</p>",
-    ) +
-    panel(
-      "キャリア概要",
-      dl([
-        ["年齢", age == null ? "未登録" : age + "歳"],
-        ["職位", p.title],
-        ["現在年収", p.salary != null ? p.salary + "万円" : "未登録"],
-        ["次の目標年収", p.nextSalary],
-        ["重要課題", p.issue],
-      ]),
-    ) +
-    panel(
-      "資格と進捗",
-      dl([
-        ["最優先", p.focus],
-        [
-          "資格・要件",
-          data.qual.filter((r) =>
-            ["取得済", "合格", "登録済", "認定済", "充足"].includes(r.status),
-          ).length +
-            " / " +
-            data.qual.length +
-            "件",
-        ],
-      ]) +
-        link("#qual", "資格の詳細"),
-    ) +
-    "</div>" +
-    (!data.review.some((r) => r.title === quarter)
-      ? panel(
-          "四半期レビュー",
-          esc(quarter) +
-            " の記録を作成できます。 " +
-            link("#review", "振り返る"),
-        )
-      : "") +
-    '<div class="actions">' +
-    link(study, "Study OS ↗") +
-    link(money, "Money Plan Lab ↗") +
-    "</div>"
-  );
+ const p=profile(),all=journeySort(journeyGroups()),t=taxSequence(data);
+ const taxReady=t.passed&&t.results.length===1&&t.limit&&t.result<t.limit;
+ const blocked=r=>r.parents.some(id=>data.road.find(x=>x.id===id)?.status!=="達成")||(!taxReady&&r.members.some(m=>t.exams.some(x=>x.id===m.id)||m.id===t.admission?.id));
+ const actionable=all.filter(r=>r.status!=="達成"&&r.status!=="延期"&&!blocked(r));
+ const current=actionable.find(r=>r.status==="進行中")||actionable[0],future=all.find(r=>r.status!=="達成"&&r.status!=="延期"&&(!current||all.indexOf(r)>all.indexOf(current)));
+ const focus=p.focus90||p.focus||p.priority||current?.title||"最重要目標を設定";
+ const due=p.focusEnd||((current?.dates.length===1)?current.plan:""),days=careerDays(due);
+ const dueText=days===null?"期限未設定":days<0?"期限超過 "+(-days)+"日":days===0?"本日期限":"あと "+days+"日";
+ const risks=[];
+ if(days!==null&&days<0)risks.push("重点目標の期限を見直す");
+ if(current?.conflict)risks.push("現在の目標の記録相違を確認");
+ if(!t.tax&&!t.pass||!t.limit||!t.expected&&!t.result||t.results.length>1||t.expected&&t.limit&&t.expected>=t.limit&&!taxReady||t.passed&&!taxReady)risks.push("税法合格と大学院の順序・日付を確認");
+ const launch=careerDays(p.launch),age=ageAt(today);
+ const detail=dl([["年齢",age],["職位",p.title],["現在年収",p.salary!=null?p.salary+"万円":null],["次の目標年収",p.nextSalary],["重要課題",p.issue],["独立目標日",p.launch],["独立まで",launch===null?null:launch+"日"],["今月の優先事項",p.priority],["長期目標",p.mission]])+link("#settings","プロフィール・設定")+ " "+link(money,"Money Plan Lab ↗");
+ return (!data.profile.length?'<p class="alert">初期データを取り込むと計画が表示されます。 '+link("#settings","初期設定")+'</p>':"")+
+ '<section class="hero focus-hero"><small>ONE PRIORITY · 今の最優先</small><h2>'+esc(focus)+'</h2><div class="focus-hero-meta"><span>'+esc(phase(p.phase))+'</span><strong>'+esc(dueText)+'</strong></div><p><small>今週の具体的な一手</small><br>'+esc(p.focusAction||"Study OSで今日の必須学習を実行する")+'</p><a class="btn focus-primary" href="'+esc(study)+'">今日の行動を始める ↗</a></section>'+
+ '<section class="panel focus-status"><p class="kicker">REALITY CHECK</p><h2>実現可能性</h2><p>'+esc(risks.length?risks[0]:"学習実績と残り時間を確認して、計画を修正する。")+'</p>'+ (risks.length>1?'<details><summary>他の確認事項 '+(risks.length-1)+'件</summary>'+risks.slice(1).map(x=>'<p>'+esc(x)+'</p>').join("")+'</details>':"")+'<div class="actions">'+link(study+"?view=strategy","学習ペース・不足時間を確認")+ (risks.some(x=>x.includes("税法")||x.includes("相違"))?link("#road","日程・記録を修正"):"")+'</div><small>合格確率ではなく、Study OSの記録と時間予算を使用。CAREER OSから学習実績を直接取得しません。</small></section>'+
+ '<section class="panel focus-position"><p class="kicker">YOU ARE HERE</p><h2>'+esc(current?.title||"現在地を設定")+'</h2><p class="sub">'+esc(current?.plan&&!current.conflict?current.plan:"日程を確認")+'</p><p><small>次の到達地点</small><br><b>'+esc(future?.title||"未設定")+'</b></p>'+link("#road","ロードマップを開く")+'</section>'+
+ disclosure("90日目標・達成条件・レビュー",careerFocus(p))+
+ disclosure("資格・キャリア・資金の詳細",detail+link("#qual","資格一覧")+" "+link("#decision","意思決定"));
 }
 const display = (t, v) =>
   t === "phase"
@@ -527,10 +473,10 @@ function roadmap() {
       )
       .join("") +
     "</select></label>" +
-    milestoneTimeline(rows.filter(r=>!filter||[ageAt(r.plan),r.plan?.slice(0,4),phase(r.phase),r.period].includes(filter))) + taxSequencePanel() +
-    collection("phases") +
-    (data.milestonePlanHistory?.length?panel("税法日程の変更前記録",data.milestonePlanHistory.map(x=>'<details><summary>'+esc(x.date+" "+x.reason)+'</summary><pre class="archive-json">'+esc(JSON.stringify({road:x.road,qual:x.qual},null,2))+'</pre></details>').join("")):"") +
-    panel(
+    milestoneTimeline(rows.filter(r=>!filter||[ageAt(r.plan),r.plan?.slice(0,4),phase(r.phase),r.period].includes(filter))) + disclosure("税法合格 → 大学院受験の条件・日程設定",taxSequencePanel()) +
+    disclosure("フェーズ・長期計画",collection("phases")) +
+    (data.milestonePlanHistory?.length?disclosure("税法日程の変更前記録",data.milestonePlanHistory.map(x=>'<details><summary>'+esc(x.date+" "+x.reason)+'</summary><pre class="archive-json">'+esc(JSON.stringify({road:x.road,qual:x.qual},null,2))+'</pre></details>').join("")):"") +
+    disclosure(
       "計画変更履歴",
       data.history
         .slice()
