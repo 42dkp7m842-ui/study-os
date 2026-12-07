@@ -143,19 +143,39 @@ function careerFocus(p) {
  panel("EXECUTIVE REVIEW",'<p>'+esc(month)+(review?" · 記録あり":" · 月次レビュー未登録")+'</p>'+link("#monthly","月次レビュー")+" "+link("#review","四半期レビュー"));
 }
 function taxSequence(d) {
- const tax=d.qual.find(x=>/国税徴収法/.test(x.title));
- const pass=d.road.find(x=>milestoneName(x)==="tax:collection:pass");
+ const taxes=d.qual.filter(x=>/国税徴収法|^税法(?:1|一)?科目(?:合格)?$/.test(x.title));
+ const passes=d.road.filter(x=>milestoneName(x)==="tax:collection:pass");
+ const tax=taxes[0],pass=passes[0];
  const exams=d.road.filter(x=>/大学院|筑波|青学|明治/.test(x.title)&&/受験|入試|面接/.test(x.title)&&!/準備|対策|研究計画/.test(x.title));
  const admissions=d.road.filter(x=>/大学院|筑波|青学|明治/.test(x.title)&&/入学/.test(x.title)&&!/準備|対策/.test(x.title));
- const exam=exams.filter(x=>x.plan).sort((a,b)=>a.plan.localeCompare(b.plan))[0]||admissions.filter(x=>x.plan).sort((a,b)=>a.plan.localeCompare(b.plan))[0];
- const result=tax?.actual||pass?.actual, expected=tax?.plan||pass?.plan;
- const passed=tax?.status==="合格"||pass?.status==="達成";
- let msg=!tax&&!pass?"国税徴収法の目標を追加してください。":!exam?"大学院受験日（入学日より前）を登録してください。":passed&&result?(result<exam.plan?"受験前の合格日を確認済み":"合格日が受験予定日より前ではありません") :expected&&expected>=exam.plan?"日程衝突：合格発表予定が大学院受験より前ではありません":passed?"合格日を記録して前後関係を確認してください。":"未合格・受験前に合格確認が必要";
- return {tax,pass,exam,exams,result,expected,passed,msg};
+ const ordered=rows=>rows.filter(x=>x.actual||x.plan).sort((a,b)=>(a.actual||a.plan).localeCompare(b.actual||b.plan));
+ const exam=ordered(exams)[0],admission=ordered(admissions)[0],deadline=[exam,admission].filter(Boolean).sort((a,b)=>(a.actual||a.plan).localeCompare(b.actual||b.plan))[0],limit=deadline?.actual||deadline?.plan;
+ const results=[...new Set([...taxes,...passes].filter(x=>x.actual).map(x=>x.actual))].sort();
+ const estimates=[...new Set([...taxes,...passes].filter(x=>x.plan).map(x=>x.plan))].sort();
+ const result=results[results.length-1],expected=estimates[estimates.length-1];
+ const passed=taxes.some(x=>x.status==="合格")||passes.some(x=>x.status==="達成");
+ let msg=!tax&&!pass?"国税徴収法の目標を追加してください。":!limit?"大学院受験日・入学日を登録してください。":results.length>1?"合格実績日に相違があります。元記録を確認してください。":passed&&result?(result<limit?(exam?"受験前の合格日を確認済み":"入学前の合格日を確認済み。受験日は未確認"):"合格日が大学院の期限より前ではありません"):expected&&expected>=limit?"日程衝突：合格発表予定が大学院より前ではありません":passed?"合格日を記録して前後関係を確認してください。":!expected?"合格発表予定日を登録してください。":!exam?"入学前の順序は適合。受験日を登録してください。":"未合格・受験前に合格確認が必要";
+ return {tax,pass,taxes,passes,exam,exams,admission,deadline,limit,result,expected,passed,msg,estimates,results};
+}
+function adjustTaxPlan(){
+ const t=taxSequence(data);
+ if(!t.passes.length&&!t.taxes.length)return alert("国税徴収法の目標を追加してください。");
+ if(t.passed||t.results.length)return alert("合格実績のある記録は一括変更しません。詳細から確認してください。");
+ show('<form id="taxAdjust"><h2>税法合格を大学院より前に設定</h2><p>合格発表の仮日付を設定します。既存の予定日は変更履歴・バックアップに保存し、実績日は変更しません。</p><label>合格発表予定日<input type="date" name="plan" required value="2028-11-30"></label><p>大学院の最も早い登録期限：'+esc(t.limit||"未設定")+'</p><p>大学院の受験が合格発表より早い場合、受験日も別途見直してください。正式日程ではありません。</p><button>確認・保存</button> '+button("close","閉じる",'type="button"')+'</form>');
+ $("#taxAdjust").onsubmit=e=>{e.preventDefault();try{
+ const day=new FormData(e.target).get("plan");if(!day||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error("日付を確認してください");
+ if(t.limit&&day>=t.limit)throw Error("大学院の期限より前の日付にしてください。実現可能な合格発表日がない場合は大学院日程を見直してください。");
+ if(!confirm("税法合格の予定を "+day+" に統一しますか？ 元の記録は変更前スナップショットに保存します。"))return;
+ const n=structuredClone(data),ids=new Set(t.passes.map(r=>r.id)),qids=new Set(t.taxes.map(r=>r.id));
+ n.milestonePlanHistory=Array.isArray(n.milestonePlanHistory)?n.milestonePlanHistory:[];n.milestonePlanHistory.push({date:today,reason:"税法合格を大学院前に調整",road:structuredClone(n.road),qual:structuredClone(n.qual)});
+ for(const r of n.road)if(ids.has(r.id)){n.history.push(today+" "+r.title+"："+(r.plan||"未設定")+" → "+day);r.plan=day;r.fixed="固定";}
+ for(const r of n.qual)if(qids.has(r.id)){n.history.push(today+" "+r.title+"："+(r.plan||"未設定")+" → "+day);r.plan=day;}
+ valid(n);save(n);dialog.close()
+ }catch(err){alert(err.message)}};
 }
 function taxSequencePanel(){
  const t=taxSequence(data);
- return '<section class="panel tax-sequence"><p class="kicker">DEPENDENCY / TAX LAW</p><h2>国税徴収法 → 大学院受験</h2><p>大学院受験前の科目合格を本人の必須条件とする（大学の出願資格を意味しません）。</p><div class="sequence-grid"><div><small>国税徴収法・合格発表</small><b>'+esc(t.result||t.expected||"未設定")+'</b></div><div class="sequence-arrow" aria-hidden="true">→</div><div><small>大学院受験</small><b>'+esc(t.exam?.plan||"未設定")+'</b></div></div><p class="alert">'+esc(t.msg)+'</p><small>2028年8月受験・11〜12月発表、2029年初頭の大学院受験を仮案とし、正式日程を確認。既存の予定は上書きしません。</small><div class="actions">'+(!t.tax||!t.pass||!t.exams.length?button("taxPlan","不足する目標を追加"):"")+(t.pass?button("edit","税法合格の予定日を編集",'data-kind="road" data-id="'+esc(t.pass.id)+'"'):"")+(t.tax?button("edit","国税徴収法の資格情報",'data-kind="qual" data-id="'+esc(t.tax.id)+'"'):"")+(t.exam?button("edit","大学院の日程を編集",'data-kind="road" data-id="'+esc(t.exam.id)+'"'):"")+link("#qual","資格一覧")+'</div></section>';
+ return '<section class="panel tax-sequence"><p class="kicker">DEPENDENCY / TAX LAW</p><h2>国税徴収法 → 大学院受験</h2><p>大学院受験前の科目合格を本人の必須条件とする（大学の出願資格を意味しません）。</p><div class="sequence-grid"><div><small>国税徴収法・合格発表</small><b>'+esc(t.result||t.expected||"未設定")+'</b></div><div class="sequence-arrow" aria-hidden="true">→</div><div><small>大学院の受験／入学期限</small><b>'+esc(t.limit||"未設定")+'</b></div></div><p class="alert">'+esc(t.msg)+'</p><small>2028年8月受験・11〜12月発表、2029年初頭の大学院受験を仮案とし、正式日程を確認。既存の予定は自動では上書きしません。</small><div class="actions">'+(!t.tax||!t.pass||!t.exams.length?button("taxPlan","不足する目標を追加"):"")+(t.pass?button("edit","税法合格の予定日を編集",'data-kind="road" data-id="'+esc(t.pass.id)+'"'):"")+(t.tax?button("edit","国税徴収法の資格情報",'data-kind="qual" data-id="'+esc(t.tax.id)+'"'):"")+(t.deadline?button("edit","大学院の日程を編集",'data-kind="road" data-id="'+esc(t.deadline.id)+'"'):"")+(!t.passed&&!t.results.length&&(t.passes.length||t.taxes.length)?button("adjustTax","合格予定日を大学院前に統一"):"")+link("#qual","資格一覧")+'</div></section>';
 }
 function addTaxPlan(){
  const n=structuredClone(data),t=taxSequence(n);let tax=t.tax,pass=t.pass;
@@ -218,13 +238,14 @@ function mergeRoad(id){
 function resetManualGroups(){if(!confirm("手動でまとめた表示だけを解除します。元の記録は変更しません。"))return;const n=structuredClone(data);n.milestoneGroups=[];save(n)}
 function milestoneTimeline(rows,compact=false){
  const all=journeySort(journeyGroups()),ids=new Set(rows.map(r=>r.id)),sorted=all.filter(g=>g.members.some(m=>ids.has(m.id)));
- const blockedGroup=r=>r.parents.some(id=>data.road.find(p=>p.id===id)?.status!=="達成");
+ const dependency=taxSequence(data);
+ const blockedGroup=r=>r.parents.some(id=>data.road.find(p=>p.id===id)?.status!=="達成")||(!dependency.passed&&r.members.some(m=>dependency.exams.some(x=>x.id===m.id)||m.id===dependency.admission?.id));
  const current=all.find(r=>r.status==="進行中"&&!blockedGroup(r))||all.find(r=>r.status!=="達成"&&r.status!=="延期"&&!blockedGroup(r));
  const nextStep=all.find(r=>r.id!==current?.id&&r.status!=="達成"&&r.status!=="延期"&&r.plan&&(!current||all.indexOf(r)>all.indexOf(current)));
  const done=all.filter(r=>r.status==="達成").length,percent=all.length?Math.round(100*done/all.length):0;
  let shown=sorted;
  if(compact){const i=sorted.findIndex(r=>r.id===current?.id);shown=i<0?sorted.slice(0,5):sorted.slice(Math.max(0,i-1),Math.max(0,i-1)+5)}
- return '<section class="panel milestone-panel"><p class="kicker">CAREER JOURNEY</p><h2>現在地と次の到達地点</h2><div class="journey-current"><small>YOU ARE HERE · 現在地</small><h3>'+esc(phase(profile().phase))+'</h3><p>'+esc(current?.title||(all.length&&done===all.length?"全目標達成":"進行中の目標を設定してください"))+'</p><small>次の目標：'+esc(nextStep?.title||"未設定")+'</small></div><div class="journey-progress"><span>達成済み '+done+' / '+all.length+' 件</span><b>'+percent+'%</b></div><progress value="'+done+'" max="'+Math.max(1,all.length)+'"></progress><ol class="journey-list">'+shown.map(r=>{const isNow=r.id===current?.id,completed=r.status==="達成",blocked=blockedGroup(r),days=careerDays(r.plan), overdue=!completed&&days!==null&&days<0;const tag=completed?"達成済み":isNow?"現在の重点":r.status==="延期"?"延期":blocked?"前提条件待ち":r.id===nextStep?.id?"次の目標":r.status==="進行中"?"進行中":"予定";return '<li class="'+(completed?"journey-done":isNow?"journey-now":"journey-future")+'"><span class="journey-dot" aria-hidden="true">'+(completed?"✓":isNow?"●":"")+'</span><div class="journey-entry"><div class="journey-meta"><span>'+esc(r.plan||"日付未設定")+'</span><span>'+esc(tag)+'</span></div><h3>'+esc(r.title)+'</h3><small>'+esc([ageAt(r.plan),completed?(r.actual?"達成日 "+r.actual:"達成日未登録"):days===null?"":overdue?"期限超過 "+(-days)+"日":"あと "+days+"日",blocked&&!completed?"前提条件未達":"",overdue&&isNow?"期限超過":"",r.phase?phase(r.phase):""].filter(Boolean).join(" · "))+'</small>'+(r.members.length>1?'<p class="sub">元の記録 '+r.members.length+'件を統合表示</p>':"")+milestoneDetail(r,compact)+'</div></li>'}).join("")+'</ol>'+(!shown.length?"<p>マイルストーンを登録してください。</p>":"")+(compact?link("#road","全ロードマップを見る"):'<div class="actions">'+button("new","＋ 目標追加",'data-kind="road"')+button("resetGroups","手動統合を解除")+'</div>')+'<small>現在の重点は達成状況・依存関係から抽出。同じ目標は1件として集計。元の記録は保持し、日程や状態に相違があれば詳細で確認できます。税法合格は大学院より前の順序で表示（実日付は変更しません）。</small></section>';
+ return '<section class="panel milestone-panel"><p class="kicker">CAREER JOURNEY</p><h2>現在地と次の到達地点</h2><div class="journey-current"><small>YOU ARE HERE · 現在地</small><h3>'+esc(phase(profile().phase))+'</h3><p>'+esc(current?.title||(all.length&&done===all.length?"全目標達成":"進行中の目標を設定してください"))+'</p><small>次の目標：'+esc(nextStep?.title||"未設定")+'</small></div><div class="journey-progress"><span>達成済み '+done+' / '+all.length+' 件</span><b>'+percent+'%</b></div><progress value="'+done+'" max="'+Math.max(1,all.length)+'"></progress><ol class="journey-list">'+shown.map(r=>{const isNow=r.id===current?.id,completed=r.status==="達成",blocked=blockedGroup(r),days=careerDays(r.plan), overdue=!completed&&days!==null&&days<0;const tag=completed?"達成済み":isNow?"現在の重点":r.status==="延期"?"延期":blocked?"前提条件待ち":r.id===nextStep?.id?"次の目標":r.status==="進行中"?"進行中":"予定";return '<li class="'+(completed?"journey-done":isNow?"journey-now":"journey-future")+'"><span class="journey-dot" aria-hidden="true">'+(completed?"✓":isNow?"●":"")+'</span><div class="journey-entry"><div class="journey-meta"><span>'+esc(r.dates.length>1?"予定日相違："+r.dates.join(" / "):r.plan||"日付未設定")+'</span><span>'+esc(tag)+'</span></div><h3>'+esc(r.title)+'</h3><small>'+esc([ageAt(r.plan),completed?(r.actual?"達成日 "+r.actual:"達成日未登録"):r.dates.length>1?"期限要確認":days===null?"":overdue?"期限超過 "+(-days)+"日":"あと "+days+"日",blocked&&!completed?"前提条件未達":"",overdue&&isNow?"期限超過":"",r.phase?phase(r.phase):""].filter(Boolean).join(" · "))+'</small>'+(r.members.length>1?'<p class="sub">元の記録 '+r.members.length+'件を統合表示</p>':"")+milestoneDetail(r,compact)+'</div></li>'}).join("")+'</ol>'+(!shown.length?"<p>マイルストーンを登録してください。</p>":"")+(compact?link("#road","全ロードマップを見る"):'<div class="actions">'+button("new","＋ 目標追加",'data-kind="road"')+button("resetGroups","手動統合を解除")+'</div>')+'<small>現在の重点は達成状況・依存関係から抽出。同じ目標は1件として集計。元の記録は保持し、日程や状態に相違があれば詳細で確認できます。税法合格は大学院より前の順序で表示（実日付は変更しません）。</small></section>';
 }
 function home() {
   const p = profile(),
@@ -510,6 +531,7 @@ function roadmap() {
     "</select></label>" +
     milestoneTimeline(rows.filter(r=>!filter||[ageAt(r.plan),r.plan?.slice(0,4),phase(r.phase),r.period].includes(filter))) + taxSequencePanel() +
     collection("phases") +
+    (data.milestonePlanHistory?.length?panel("税法日程の変更前記録",data.milestonePlanHistory.map(x=>'<details><summary>'+esc(x.date+" "+x.reason)+'</summary><pre class="archive-json">'+esc(JSON.stringify({road:x.road,qual:x.qual},null,2))+'</pre></details>').join("")):"") +
     panel(
       "計画変更履歴",
       data.history
@@ -882,6 +904,9 @@ function promptView(txt) {
 }
 async function action(a, k, id) {
   switch (a) {
+    case "adjustTax":
+      adjustTaxPlan();
+      break;
     case "mergeRoad":
       mergeRoad(id);
       break;
