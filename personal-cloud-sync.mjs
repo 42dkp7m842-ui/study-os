@@ -29,38 +29,60 @@ export function mountPersonalSync(adapter){
  const scope=adapter.scope;if(!["career","study"].includes(scope))throw Error("同期対象が不正です");
  const prefKey="personal-os-sync-v1:"+scope;let pref={};try{pref=JSON.parse(localStorage.getItem(prefKey)||"{}")||{}}catch{}
  const persist=v=>{localStorage.setItem(prefKey,JSON.stringify(v));pref=v};
+ // Upgrade safety: never automatically adopt either copy on first load of recovery release.
+ if(pref.recoveryVersion!==2)persist({...pref,enabled:false,recoveryVersion:2});
  const root=document.createElement("details");root.id="personal-cloud-sync";root.className="card panel";root.style.cssText="width:calc(100% - 32px);max-width:836px;margin:12px auto calc(112px + env(safe-area-inset-bottom, 0px));box-sizing:border-box;overflow-wrap:anywhere;order:1";
  const make=(tag,text,parent=root)=>{const el=document.createElement(tag);if(text)el.textContent=text;parent.append(el);return el};
  make("summary","端末同期・クラウドバックアップ").style.cssText="min-height:44px;cursor:pointer;align-content:center;font-weight:700";
  const status=make("p","未接続：端末内保存を継続");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
- make("small","初回はiPhoneの既存データをバックアップし、先に同期を開始。iPadはその後、同じアカウントで接続してください。同期対象はこのアプリのみ。無料枠内、1回の本文上限3 MiB。");
+ make("small","復旧時は両端末の自動同期を停止し、iPhoneの正しいデータをJSON保存 → iPhoneで端末優先 → iPadでクラウド優先 → 両端末確認後に自動同期再開。同期対象はこのアプリのみ。無料枠内、1回の本文上限3 MiB。");
  const email=make("input");email.type="email";email.placeholder="Firebaseのメールアドレス";email.autocomplete="username";email.setAttribute("aria-label","メールアドレス");
  const pwd=make("input");pwd.type="password";pwd.placeholder="パスワード";pwd.autocomplete="current-password";pwd.setAttribute("aria-label","パスワード");
  const buttons=make("div");buttons.style.cssText="display:grid;gap:8px;margin-top:10px";
  let sdk,auth,db,user,busy=false,pending=null,epoch=0,retryAfter=0,lastRun=0,timer,booting=false;
  const button=(label,fn)=>{const b=make("button",label,buttons);b.type="button";b.style.cssText="min-height:44px;width:100%;white-space:normal";b.onclick=()=>Promise.resolve().then(fn).catch(fail);return b};
  const login=button("接続・ログイン",async()=>{if(busy||booting)return;booting=true;try{await init();await sdk.setPersistence(auth,sdk.browserLocalPersistence);if(!email.value||!pwd.value)throw Error("メールアドレス・パスワードを入力してください");const c=await sdk.signInWithEmailAndPassword(auth,email.value,pwd.value);pwd.value="";if(c.user.uid!==ownerUid){await sdk.signOut(auth);throw Error("許可されたアカウントではありません")}user=c.user;epoch++;draw();message("ログイン済み。初回同期を開始してください。");if(pref.enabled){booting=false;await sync(false)}}finally{booting=false;draw()}});
- const start=button("同期を開始／今すぐ同期",()=>sync(true));
- const pull=button("クラウドのデータを取り込む",()=>resolvePending("pull"));
- const push=button("端末のデータをクラウドに採用",()=>resolvePending("push"));
+ const start=button("自動同期を再開／今すぐ同期",()=>sync(true));
+ const pull=button("クラウドのデータを優先",()=>forceSync("pull"));
+ const push=button("この端末のデータを優先",()=>forceSync("push"));
+ push.style.border="2px solid #b45309";
  button("現在の端末データをJSON保存",()=>download(scope,adapter.read()));
  const remoteBackup=button("保留中のクラウドデータをJSON保存",()=>{if(!pending?.remote)throw Error("保留中のクラウドデータがありません");download(scope+"-cloud",pending.remote.value)});
  button("同期前の端末データを取得",async()=>{const v=await snapshotDB(scope);if(!v)throw Error("同期前の控えはまだありません");download(scope+"-before-sync",v.local)});
  button("同期前のクラウド控えを取得",async()=>{const v=await snapshotDB(scope);if(!v?.remote)throw Error("以前のクラウド控えはまだありません");download(scope+"-cloud-before-sync",v.remote)});
+ const pause=button("自動同期を停止（ログイン維持）",()=>{if(busy||booting)return;persist({...pref,enabled:false});message("自動同期停止。手動で同期方向を選択できます。")});
  const logout=button("同期停止・ログアウト",async()=>{if(busy||booting)return;epoch++;persist({...pref,enabled:false});await sdk.signOut(auth);user=null;pending=null;draw();message("同期停止。端末データは保持しています。")});
- const link=make("a","Firebase Console（権限・無料枠）");link.href="https://console.firebase.google.com/";link.target="_blank";link.rel="noopener noreferrer";
+ const settings=make("details","");make("summary","端末設定・バックアップ履歴",settings);const device=make("input","",settings);device.placeholder="端末名（例：iPhone）";device.setAttribute("aria-label","端末名");device.value=pref.deviceName||"";device.onchange=()=>{persist({...pref,deviceName:device.value.trim().slice(0,60)});draw()};
+ const role=make("select","",settings);role.setAttribute("aria-label","端末区分");for(const [value,label] of [["none","指定なし"],["main","メイン端末"],["sub","サブ端末"]]){const option=make("option",label,role);option.value=value}role.value=pref.role||"none";role.onchange=()=>{persist({...pref,role:role.value});draw()};
+ const info=make("p","",settings);info.style.whiteSpace="pre-line";
+ make("label","JSONから端末データを復元",settings);const restoreInput=make("input","",settings);restoreInput.type="file";restoreInput.accept=".json,application/json";restoreInput.setAttribute("aria-label","JSONから端末データを復元");restoreInput.onchange=()=>restoreJSON().catch(fail);
+ const historyButton=make("button","過去3世代のバックアップをJSON保存",settings);historyButton.type="button";historyButton.onclick=()=>snapshotDB(scope+":history").then(v=>{if(!v?.length)throw Error("履歴はまだありません");download(scope+"-history",v)}).catch(fail);
+ const link=make("a","Firebase Console（権限・無料枠）",settings);link.href="https://console.firebase.google.com/";link.target="_blank";link.rel="noopener noreferrer";
  const message=s=>{status.textContent=s;draw()};
- function draw(){email.hidden=pwd.hidden=login.hidden=!!user;start.hidden=logout.hidden=!user;pull.hidden=!(user&&pending&&["initial","pull","conflict"].includes(pending.kind));push.hidden=!(user&&pending&&pending.kind==="conflict");remoteBackup.hidden=!pending?.remote;for(const b of [login,start,pull,push,logout])b.disabled=busy||booting}
+ function draw(){email.hidden=pwd.hidden=login.hidden=!!user;start.hidden=logout.hidden=pause.hidden=pull.hidden=push.hidden=!user;remoteBackup.hidden=!pending?.remote;for(const b of [login,start,pull,push,pause,logout,restoreInput,device,role,historyButton])b.disabled=busy||booting;info.textContent="自動同期："+(pref.enabled?"有効":"停止中")+"\n端末："+(pref.deviceName||"未設定")+"\n最終同期："+(pref.lastSync||"未記録")+"\n最終バックアップ："+(pref.lastBackup||"未記録")+"\n端末区分は表示用です。競合時は手動で選択してください。"}
  const style=document.createElement("style");style.textContent="#personal-cloud-sync[hidden],#personal-cloud-sync [hidden]{display:none!important}#personal-cloud-sync input{width:100%;box-sizing:border-box;margin-top:8px;font-size:16px;min-height:44px}#personal-cloud-sync small{display:block;margin:6px 0}";document.head.append(style);
  adapter.mount(root);draw();
  async function init(){if(sdk)return;const [a,b,d]=await Promise.all([import(BASE+"firebase-app.js"),import(BASE+"firebase-auth.js"),import(BASE+"firebase-firestore.js")]);const app=a.initializeApp(firebaseConfig,"personal-os-sync");auth=b.getAuth(app);db=d.getFirestore(app);sdk={...b,...d};await auth.authStateReady()}
  async function local(){const v=normalize(adapter.read());adapter.validate(v);const text=JSON.stringify(v);if(bytes(text)>LIMIT)throw Error("同期対象が3 MiBを超えています。JSONを保存してください。");return {value:v,text,hash:await digest(v)}}
- function fail(e){if(e?.code==="resource-exhausted")retryAfter=Date.now()+3600000;message("同期停止・端末データ保持："+(e?.code==="permission-denied"?"FirebaseのアクセスルールにStudy OS・CAREER OSの許可が必要です。":e?.message||String(e)))}
+ function fail(e){if(e?.code==="resource-exhausted")retryAfter=Date.now()+3600000;message("同期エラー・端末データ保持："+(e?.code==="permission-denied"?"FirebaseのアクセスルールにStudy OS・CAREER OSの許可が必要です。":e?.message||String(e)))}
  function refs(){const uid=user.uid,meta=sdk.doc(db,"users",uid,"learningApps",scope),part=i=>sdk.doc(db,"users",uid,"learningApps",scope,"chunks",String(i));return {meta,part}}
  async function readRemote(tx,meta,part){const snap=await tx.get(meta);if(!snap.exists())return null;const h=snap.data();if(h.schema!==1||typeof h.revision!=="string"||!Number.isInteger(h.parts)||h.parts<1||h.parts>40||!Number.isInteger(h.bytes)||h.bytes<0||h.bytes>LIMIT)throw Error("クラウド形式が不正です");
  const docs=await Promise.all(Array.from({length:h.parts},(_,i)=>tx.get(part(i))));const pieces=docs.map(x=>{if(!x.exists()||typeof x.data().text!=="string")throw Error("クラウドの一部が欠損しています");return x.data().text});const text=pieces.join("");if(bytes(text)!==h.bytes)throw Error("クラウドの容量情報が一致しません");const value=JSON.parse(text);adapter.validate(value);return {revision:h.revision,hash:await digest(value),value,pieces}}
  function put(tx,meta,part,local,remote){const pieces=split(local.text);if(pieces.length>40)throw Error("分割数が上限を超えました");for(let i=0;i<pieces.length;i++)if(pieces[i]!==remote?.pieces[i])tx.set(part(i),{text:pieces[i]});for(let i=pieces.length;i<(remote?.pieces.length||0);i++)tx.delete(part(i));const revision=crypto.randomUUID();tx.set(meta,{schema:1,revision,parts:pieces.length,bytes:bytes(local.text),updatedAt:sdk.serverTimestamp()});return {revision,hash:local.hash}}
- function complete(b){persist({enabled:true,base:b});pending=null;message("同期済み · "+new Date().toLocaleString("ja-JP"))}
+ function complete(b,enabled=true){const at=new Date().toLocaleString("ja-JP");persist({...pref,enabled,base:b,lastSync:at});pending=null;message("同期済み · "+at+(enabled?"":"（自動同期停止中。両端末を確認後、再開してください）"))}
+ async function saveSafety(localValue,remoteValue,direction){const record={at:new Date().toISOString(),device:pref.deviceName||"未設定",direction,local:localValue,remote:remoteValue};const history=await snapshotDB(scope+":history")||[];await snapshotDB(scope+":history",[record,...history].slice(0,3));await snapshotDB(scope,record);persist({...pref,lastBackup:new Date().toLocaleString("ja-JP")})}
+ function summary(v){if(!v)return "なし";return Object.entries(v).filter(([,value])=>Array.isArray(value)).map(([key,value])=>key+":"+value.length+"件").slice(0,12).join(" / ")||"登録データあり"}
+ async function forceSync(mode){
+  if(busy||booting||!user)return;if(!navigator.onLine)throw Error("オンラインで実行してください");if(!adapter.safe())throw Error("入力・学習を終了してから同期してください");if(auth.currentUser?.uid!==ownerUid)throw Error("ログイン状態が変わりました");
+  busy=true;draw();try{const l=await local(),{meta,part}=refs();const r=await sdk.runTransaction(db,tx=>readRemote(tx,meta,part));if(mode==="pull"&&!r)throw Error("クラウドデータがありません");if(mode==="push"&&adapter.empty(l.value))throw Error("空データの送信は禁止されています");
+   const label=mode==="push"?"この端末のデータでクラウドを上書き":"クラウドのデータでこの端末を上書き";if(!confirm(label+"しますか？\n端末（"+(pref.deviceName||"未設定")+"）："+summary(l.value)+"\nクラウド："+summary(r?.value)+"\n両方を復元用に保存します。"))return;
+   persist({...pref,enabled:false});await saveSafety(l.value,r?.value??null,mode);if(!adapter.safe()||!same(adapter.read(),l.value))throw Error("端末データが変更されました。再度確認してください。");
+   const result=await sdk.runTransaction(db,async tx=>{const current=await readRemote(tx,meta,part);if((current?.revision??null)!==(r?.revision??null)||(current?.hash??null)!==(r?.hash??null))throw Error("クラウドが変更されました。再度確認してください。");return mode==="push"?put(tx,meta,part,l,current):{revision:current.revision,hash:current.hash}});
+   if(mode==="pull"){if(!adapter.safe()||!same(adapter.read(),l.value))throw Error("端末が変更されました。取り込みを中止しました。");adapter.apply(structuredClone(r.value));const applied=await local();if(applied.hash!==result.hash){persist({...pref,enabled:false,base:result});pending=null;message("取り込み完了。互換変換後の内容を確認し、問題なければ再度同期してください。");return}}
+   complete(result,false);
+  }finally{busy=false;draw()}
+ }
+ async function restoreJSON(){const file=restoreInput.files?.[0];restoreInput.value="";if(!file||busy||booting)return;if(!adapter.safe())throw Error("入力・学習を終了してください");if(file.size>LIMIT*4)throw Error("ファイルが大きすぎます");busy=true;draw();try{const v=JSON.parse(await file.text());adapter.validate(v);if(bytes(JSON.stringify(v))>LIMIT)throw Error("復元データが上限を超えています");if(!confirm("JSONの内容で端末データを復元しますか？ 自動同期は停止します。"))return;const old=await local();await saveSafety(old.value,null,"restore");if(!adapter.safe()||!same(adapter.read(),old.value))throw Error("端末データが変更されました");persist({...pref,enabled:false});pending=null;adapter.apply(v);message("端末データを復元しました。確認後、同期方向を選択してください。")}finally{busy=false;draw()}}
  async function sync(manual=false){
  if(busy||booting||!user||!navigator.onLine||(!manual&&(!pref.enabled||pending||Date.now()<retryAfter||Date.now()-lastRun<60000)))return;
  if(!adapter.safe()){if(manual)message("入力・学習を終了してから同期してください。");return}
@@ -73,7 +95,7 @@ export function mountPersonalSync(adapter){
   if(r.kind==="first"){
    if(adapter.empty(l.value))return message("空の端末データは送信しません。先にiPhoneの登録データを準備してください。");
    if(!confirm("この端末の現在のデータを初回クラウドバックアップに登録しますか？ iPhone側のデータであることを確認してください。"))return message("初回同期を中止しました。");
-   await snapshotDB(scope,{at:new Date().toISOString(),local:l.value,remote:null});
+   await saveSafety(l.value,null,"first");
    if(!adapter.safe()||!same(adapter.read(),l.value))return message("端末データが変わりました。もう一度同期してください。");
    const b=await sdk.runTransaction(db,async tx=>{const remote=await readRemote(tx,meta,part);if(remote)throw Error("別端末が先に同期しました。再度同期してください。");return put(tx,meta,part,l,null)});complete(b);return;
   }
@@ -92,12 +114,12 @@ export function mountPersonalSync(adapter){
  if(!automatic&&!confirm(mode==="pull"?"クラウドのデータを取り込みますか？ 現在の端末データは復元用の控えに保存します。":"端末側を採用しますか？ 現在のクラウドデータと端末データの両方を控えに保存します。"))return;
  if(mode==="push"&&(p.kind!=="conflict"||adapter.empty(l.value)))throw Error("このデータはクラウドに上書きできません。");
  busy=true;draw();try{
-  await snapshotDB(scope,{at:new Date().toISOString(),local:l.value,remote:p.remote.value});
+  await saveSafety(l.value,p.remote.value,mode);
   if(!adapter.safe()||!same(adapter.read(),l.value))throw Error("端末が変更されました。同期をやり直してください。");
   const {meta,part}=refs();const result=await sdk.runTransaction(db,async tx=>{const r=await readRemote(tx,meta,part);if(!r||r.revision!==p.remote.revision||r.hash!==p.remote.hash)throw Error("クラウドが変更されました。同期をやり直してください。");return mode==="push"?put(tx,meta,part,l,r):{revision:r.revision,hash:r.hash}});
   if(mode==="pull"){
    if(!adapter.safe()||!same(adapter.read(),l.value))throw Error("端末が変更されました。取り込みを中止しました。");
-   adapter.apply(structuredClone(p.remote.value));const applied=await local();if(applied.hash!==result.hash){persist({enabled:false,base:result});pending=null;return message("取り込み完了。互換変換後の内容を確認し、問題なければ再度同期を開始してください。")}
+   adapter.apply(structuredClone(p.remote.value));const applied=await local();if(applied.hash!==result.hash){persist({...pref,enabled:false,base:result});pending=null;return message("取り込み完了。互換変換後の内容を確認し、問題なければ再度同期を開始してください。")}
   }
   complete(result);
  }catch(e){pending=null;throw e}finally{busy=false;draw()}
@@ -105,5 +127,5 @@ export function mountPersonalSync(adapter){
  function tick(){if(document.visibilityState!=="visible")return;if(pending?.kind==="pull"&&pref.enabled&&!busy&&adapter.safe()&&adapter.autoPull()){resolvePending("pull",true).catch(fail);return}sync(false).catch(fail)}
  function changed(){clearTimeout(timer);timer=setTimeout(tick,1500)}
  window.addEventListener("online",tick);document.addEventListener("visibilitychange",tick);window.addEventListener("personal-os-saved",changed);setInterval(tick,120000);
- if(pref.enabled||pref.base){booting=true;init().then(()=>{if(auth.currentUser?.uid===ownerUid){user=auth.currentUser;epoch++;message("接続済み：端末保存を優先")}else message("再ログインしてください")}).catch(fail).finally(()=>{booting=false;draw();tick()})}
+ if(pref.enabled||pref.base){booting=true;init().then(()=>{if(auth.currentUser?.uid===ownerUid){user=auth.currentUser;epoch++;message(pref.enabled?"接続済み：自動同期有効":"接続済み：自動同期停止中。同期方向を選択してください。")}else message("再ログインしてください")}).catch(fail).finally(()=>{booting=false;draw();tick()})}
 }
