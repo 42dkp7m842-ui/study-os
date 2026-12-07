@@ -74,6 +74,7 @@ const titlesEn = {
   income: "Income Forecast",
   prep: "Independence Plan",
   review: "Quarterly Review",
+  monthly: "Monthly Review",
   settings: "Settings",
 };
 const nav = [
@@ -121,6 +122,26 @@ const profile = () => data.profile[0] || {},
     data.road
       .filter((r) => r.status !== "達成" && r.plan)
       .sort((a, b) => a.plan.localeCompare(b.plan))[0];
+function gateStatus(r) {
+  const v=[r.gate1,r.gate2,r.gate3,r.gate4];
+  if(r.eligible==="不足"||v.includes("不足")) return "条件不足・保留";
+  if(r.eligible!=="充足"||!v.every(x=>["充足","対象外"].includes(x))||!v.includes("充足")||!r.gateEvidence?.trim()) return "確認が必要";
+  return "条件充足（最終判断は本人）";
+}
+function careerDays(d) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(d||"")&&Number.isFinite(Date.parse(d))?Math.round((Date.parse(d)-Date.parse(today))/86400000):null;
+}
+function careerCountdown(p) {
+  const rows=[...data.road.filter(x=>x.status!=="達成").map(x=>({title:x.title,date:x.plan})),...data.qual.filter(x=>!["取得済","合格","登録済","認定済","充足"].includes(x.status)).map(x=>({title:x.title,date:x.plan})),...(p.launch?[{title:"独立",date:p.launch}]:[])].filter(x=>careerDays(x.date)!==null);
+  const unique=[...new Map(rows.map(x=>[x.title+"|"+x.date,x])).values()].sort((a,b)=>a.date.localeCompare(b.date));
+  return panel("目標までの残り日数",unique.length?table(["目標","期限","残り"],unique.slice(0,8).map(x=>{const n=careerDays(x.date);return [x.title,x.date,n<0?"超過 "+(-n)+"日":n===0?"本日":n+"日"]}))+link("#road","全ロードマップ"): "<p>ロードマップ・資格の予定日を登録してください。</p>");
+}
+function careerFocus(p) {
+ const n=careerDays(p.focusEnd),month=today.slice(0,7);
+ const review=data.monthly.find(x=>x.title===month);
+ return panel("STRATEGIC FOCUS · 90日",'<h3>'+esc(p.focus90||p.priority||"最重要目標を設定")+'</h3>'+dl([["期間",[p.focusStart,p.focusEnd].filter(Boolean).join(" 〜 ")||"未設定"],["残り日数",n===null?"未設定":n<0?"期限超過 "+(-n)+"日":n+"日"],["達成条件",p.focusMeasure],["今週の行動",p.focusAction],["NOT NOW",p.notNow]])+'<div class="actions">'+(p.id?button("edit","重点目標を編集",'data-kind="profile" data-id="'+esc(p.id)+'"'):link("#settings","プロフィール設定"))+button("focus","Study OS 用に書き出す")+link(study+"?view=strategy","学習ペース・残り日数 ↗")+'</div>')+
+ panel("EXECUTIVE REVIEW",'<p>'+esc(month)+(review?" · 記録あり":" · 月次レビュー未登録")+'</p>'+link("#monthly","月次レビュー")+" "+link("#review","四半期レビュー"));
+}
 function home() {
   const p = profile(),
     n = next(),
@@ -146,7 +167,7 @@ function home() {
     esc(p.priority || "今月集中することを決める") +
     "</h2><small>" +
     esc(phase(p.phase)) +
-    '</small></section><div class="grid">' +
+    '</small></section>' + careerFocus(p) + careerCountdown(p) + '<div class="grid">' +
     panel(
       "次のマイルストーン",
       "<h3>" +
@@ -486,6 +507,7 @@ function screen(r) {
           ["income", "年収・所得の見通し"],
           ["prep", "独立準備・事業モデル"],
           ["review", "四半期レビュー"],
+          ["monthly", "月次レビュー"],
           ["settings", "設定・バックアップ"],
         ]
           .map(([a, b]) => panel(b, link("#" + a, titlesEn[a])))
@@ -526,11 +548,12 @@ function screen(r) {
         panel(
           "評価の比較",
           table(
-            ["シナリオ", "加重平均 / 5", "必須条件"],
+            ["シナリオ", "加重平均 / 5", "意思決定ゲート", "再検討日"],
             data.decision.map((r) => [
               r.title,
               fmt(score(r, data.weights)),
-              r.eligible === "不足" ? "⚠ 不足" : r.eligible || "未確認",
+              gateStatus(r),
+              r.gateDate || "未設定",
             ]),
           ),
         ) +
@@ -548,6 +571,8 @@ function screen(r) {
         collection("business") +
         collection("prep")
       );
+    case "monthly":
+      return '<p class="sub">Study OSの実績・目標の見込みを確認し、優先事項を一つ決めてください。</p>' + link(study+"?view=strategy","Study OSの目標管理 ↗") + collection("monthly");
     case "review":
       return (
         button("reviewPrompt", "レビュー共有プロンプト") +
@@ -695,7 +720,7 @@ function edit(k, id, parent) {
   let r = structuredClone(
     data[k].find((x) => x.id === id) || {
       id: crypto.randomUUID(),
-      title: k === "review" ? quarter : "",
+      title: k === "review" ? quarter : k === "monthly" ? today.slice(0,7) : "",
       ...(parent
         ? {
             parent: parent.id,
@@ -922,6 +947,7 @@ async function action(a, k, id) {
         qualification: profile().focus || "",
         milestone: next() ? [next().plan, next().title].join(" ") : "",
         updated: today,
+        focus90: {title:profile().focus90||profile().priority||"",end:profile().focusEnd||""},
       });
       break;
     case "finance":
@@ -970,4 +996,5 @@ render();
 if ("serviceWorker" in navigator)
   navigator.serviceWorker
     .register("./sw.js", { updateViaCache: "none" })
+    .then(reg=>{document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")reg.update().catch(()=>{})});navigator.serviceWorker.addEventListener("controllerchange",()=>{if(document.getElementById("careerUpdate"))return;const b=document.createElement("button");b.id="careerUpdate";b.textContent="更新版を開く";b.onclick=()=>location.reload();document.querySelector("header").append(b)})})
     .catch(() => {});
