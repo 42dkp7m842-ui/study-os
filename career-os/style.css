@@ -310,3 +310,17 @@ html[data-theme="dark"] .study-launch small,html[data-theme="dark"] .study-launc
 .journey-source dl{font-size:13px;grid-template-columns:minmax(70px,1fr) minmax(0,2fr)}
 .journey-detail>.alert{font-size:12px}.journey-entry>.sub{font-size:12px;margin:5px 0 0}
 .archive-json{max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+
+/* Quiet home: one priority and one primary action. */
+.focus-hero{margin:12px 0 16px;padding:22px 24px;border-radius:7px}
+.focus-hero h2{font-size:clamp(24px,5vw,34px);margin:10px 0}
+.focus-hero-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;color:#e2cba7;font-size:13px;flex-wrap:wrap}
+.focus-hero-meta strong{font-variant-numeric:tabular-nums;color:#fff9e9}
+.focus-hero p{margin:16px 0;line-height:1.65}
+.focus-hero .focus-primary{background:#e5cfaa;color:#172b3b;border-color:#e5cfaa;font-weight:700;min-height:48px;width:100%;text-align:center}
+.focus-status,.focus-position{margin:12px 0;padding:18px}
+.focus-status .actions{margin:8px 0}
+.quiet-detail>summary{font-size:15px;color:var(--ink);min-height:44px}
+.quiet-detail>.panel{margin:8px 0;padding:12px}
+.quiet-detail{padding:10px 15px}
+@media(max-width:420px){.focus-hero{padding:18px}.focus-status,.focus-position{padding:14px}.quiet-detail{padding:9px 12px}}
