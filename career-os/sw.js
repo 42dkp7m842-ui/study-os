@@ -1,5 +1,6 @@
-const cacheName = "career-os-shell-v5";
+const cacheName = "career-os-shell-v6";
 const assets = [
+  "../personal-cloud-sync.mjs",
   "./",
   "./index.html",
   "./style.css",
