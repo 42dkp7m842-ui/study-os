@@ -38,7 +38,7 @@ export function mountPersonalSync(adapter){
  const buttons=make("div");buttons.style.cssText="display:grid;gap:8px;margin-top:10px";
  let sdk,auth,db,user,busy=false,pending=null,epoch=0,retryAfter=0,lastRun=0,timer,booting=false;
  const button=(label,fn)=>{const b=make("button",label,buttons);b.type="button";b.style.cssText="min-height:44px;width:100%;white-space:normal";b.onclick=()=>Promise.resolve().then(fn).catch(fail);return b};
- const login=button("接続・ログイン",async()=>{if(busy||booting)return;booting=true;try{await init();await sdk.setPersistence(auth,sdk.browserLocalPersistence);if(!email.value||!pwd.value)throw Error("メールアドレス・パスワードを入力してください");const c=await sdk.signInWithEmailAndPassword(auth,email.value,pwd.value);pwd.value="";if(c.user.uid!==ownerUid){await sdk.signOut(auth);throw Error("許可されたアカウントではありません")}user=c.user;epoch++;draw();message("ログイン済み。初回同期を開始してください。");if(pref.enabled)await sync(false)}finally{booting=false}});
+ const login=button("接続・ログイン",async()=>{if(busy||booting)return;booting=true;try{await init();await sdk.setPersistence(auth,sdk.browserLocalPersistence);if(!email.value||!pwd.value)throw Error("メールアドレス・パスワードを入力してください");const c=await sdk.signInWithEmailAndPassword(auth,email.value,pwd.value);pwd.value="";if(c.user.uid!==ownerUid){await sdk.signOut(auth);throw Error("許可されたアカウントではありません")}user=c.user;epoch++;draw();message("ログイン済み。初回同期を開始してください。");if(pref.enabled){booting=false;await sync(false)}}finally{booting=false;draw()}});
  const start=button("同期を開始／今すぐ同期",()=>sync(true));
  const pull=button("クラウドのデータを取り込む",()=>resolvePending("pull"));
  const push=button("端末のデータをクラウドに採用",()=>resolvePending("push"));
@@ -59,13 +59,13 @@ export function mountPersonalSync(adapter){
  function put(tx,meta,part,local,remote){const pieces=split(local.text);if(pieces.length>40)throw Error("分割数が上限を超えました");for(let i=0;i<pieces.length;i++)if(pieces[i]!==remote?.pieces[i])tx.set(part(i),{text:pieces[i]});for(let i=pieces.length;i<(remote?.pieces.length||0);i++)tx.delete(part(i));const revision=crypto.randomUUID();tx.set(meta,{schema:1,revision,parts:pieces.length,bytes:bytes(local.text),updatedAt:sdk.serverTimestamp()});return {revision,hash:local.hash}}
  function complete(b){persist({enabled:true,base:b});pending=null;message("同期済み · "+new Date().toLocaleString("ja-JP"))}
  async function sync(manual=false){
- if(busy||!user||!navigator.onLine||(!manual&&(!pref.enabled||pending||Date.now()<retryAfter||Date.now()-lastRun<60000)))return;
+ if(busy||booting||!user||!navigator.onLine||(!manual&&(!pref.enabled||pending||Date.now()<retryAfter||Date.now()-lastRun<60000)))return;
  if(!adapter.safe()){if(manual)message("入力・学習を終了してから同期してください。");return}
  if(auth.currentUser?.uid!==ownerUid)throw Error("ログイン状態が変わりました");
  busy=true;lastRun=Date.now();const e=epoch;draw();message("同期中…");
  try{
   const l=await local(),{meta,part}=refs(),base=pref.base;
-  let r=await sdk.runTransaction(db,async tx=>{const remote=await readRemote(tx,meta,part);const kind=syncDecision(l.hash,remote,base,manual);if(kind==="push"&&!adapter.empty(l.value))return {kind:"done",base:put(tx,meta,part,l,remote)};return {kind,remote}});
+  let r=await sdk.runTransaction(db,async tx=>{const header=await tx.get(meta);if(base&&header.exists()&&header.data().revision===base.revision&&l.hash===base.hash)return {kind:"done",base};const remote=await readRemote(tx,meta,part);const kind=syncDecision(l.hash,remote,base,manual);if(kind==="push"&&!adapter.empty(l.value))return {kind:"done",base:put(tx,meta,part,l,remote)};return {kind,remote}});
   if(e!==epoch)return;
   if(r.kind==="first"){
    if(adapter.empty(l.value))return message("空の端末データは送信しません。先にiPhoneの登録データを準備してください。");
@@ -102,5 +102,5 @@ export function mountPersonalSync(adapter){
  function tick(){if(document.visibilityState==="visible")sync(false).catch(fail)}
  function changed(){clearTimeout(timer);timer=setTimeout(tick,1500)}
  window.addEventListener("online",tick);document.addEventListener("visibilitychange",tick);window.addEventListener("personal-os-saved",changed);setInterval(tick,120000);
- if(pref.enabled||pref.base){booting=true;init().then(()=>{if(auth.currentUser?.uid===ownerUid){user=auth.currentUser;epoch++;message("接続済み：端末保存を優先");tick()}else message("再ログインしてください")}).catch(fail).finally(()=>{booting=false;draw()})}
+ if(pref.enabled||pref.base){booting=true;init().then(()=>{if(auth.currentUser?.uid===ownerUid){user=auth.currentUser;epoch++;message("接続済み：端末保存を優先")}else message("再ログインしてください")}).catch(fail).finally(()=>{booting=false;draw();tick()})}
 }
