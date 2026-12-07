@@ -302,3 +302,11 @@ html[data-theme="dark"] .study-launch small,html[data-theme="dark"] .study-launc
 .career-header-actions #theme{min-height:44px;padding:6px 9px;font-size:12px;white-space:nowrap}
 @media(max-width:520px){body>header{padding-inline:10px}.brand{gap:6px;font-size:12px;letter-spacing:.07em;white-space:nowrap}.brand img{width:27px}.career-header-actions{gap:5px}a.study-launch{padding:6px 7px;gap:5px}.study-launch strong{font-size:13px}.study-launch>svg{width:19px;height:19px}.study-launch>svg.study-launch-arrow{width:12px;height:12px}.career-header-actions #theme{padding:5px 6px;font-size:11px}}
 @media(max-width:355px){.study-launch>svg.study-launch-arrow{display:none}.brand img{width:23px}.brand{font-size:11px}.career-header-actions #theme{font-size:10px}}
+
+/* Single milestone timeline with expandable, untouched source records. */
+.journey-detail{margin-top:7px;border-top:1px solid var(--line)}
+.journey-detail>summary,.journey-source>summary{font-size:13px;color:var(--gold);min-height:44px;cursor:pointer}
+.journey-source{border:1px solid var(--line);padding:6px 10px;border-radius:5px;background:var(--card);margin-bottom:8px}
+.journey-source dl{font-size:13px;grid-template-columns:minmax(70px,1fr) minmax(0,2fr)}
+.journey-detail>.alert{font-size:12px}.journey-entry>.sub{font-size:12px;margin:5px 0 0}
+.archive-json{max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
