@@ -1,4 +1,4 @@
-const cacheName = "career-os-shell-v4";
+const cacheName = "career-os-shell-v5";
 const assets = [
   "./",
   "./index.html",
