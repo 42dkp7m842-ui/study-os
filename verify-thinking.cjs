@@ -7,7 +7,7 @@ const url = process.env.THINKING_URL || 'http://127.0.0.1:8080/thinking-lab/';
  try {
  for(const size of [{width:390,height:844},{width:820,height:1180}]){
   const context=await browser.newContext({viewport:size,isMobile:true,hasTouch:true});
-  const p=await context.newPage();p.setDefaultTimeout(7500);const errors=[];
+  const p=await context.newPage();p.setDefaultTimeout(7500);const errors=[];const external=[];p.on('request',r=>{if(/^https?:/.test(r.url())&&new URL(r.url()).origin!==new URL(url).origin)external.push(r.url())});
   p.on('pageerror',err=>errors.push(err.message));p.on('dialog',d=>d.accept());
   await p.goto(url);await p.waitForSelector('#homeQ');
   const counts=await p.evaluate(()=>[DATA.length,SCENES.length,QUICK.length,CASES.length]);
@@ -24,7 +24,11 @@ const url = process.env.THINKING_URL || 'http://127.0.0.1:8080/thinking-lab/';
   assert((await own()).logs.length===1);
   await p.evaluate(()=>go('detail',237));await p.locator('[data-one-plan]').click();assert.equal((await own()).logs.length,2);
   await go('book');await p.locator('[data-edit="principle"]').last().click();await p.locator('#bookForm textarea').fill('テスト用の原則');await p.locator('#bookForm .primary').click();await p.locator('[data-focus]').last().click();await go('today');assert((await body()).includes('テスト用の原則'));
-  await go('mood');await p.locator('[data-emotion]').first().click();await p.locator('#moodForm [name=f8]').fill('分担を相談する');await p.locator('#moodForm .primary').click();assert.equal((await own()).personal.moods.length,1);
+  await go('book');await p.locator('[data-edit="rule"]').last().click();
+  await p.locator('[name=pattern]').fill('架空の練習');await p.locator('[name=action]').fill('一つ頼む');await p.locator('[name=phrase]').fill('ここをお願いできる？');await p.locator('#bookForm .primary').click();
+  await p.locator('#app details').last().locator('summary').click();await p.locator('[data-edit="rule"][data-index="8"]').click();await p.locator('[name=note]').fill('自分の希望を伝えた');await p.locator('#bookForm .primary').click();assert.equal((await own()).personal.rules[8].note,'自分の希望を伝えた');
+  await p.locator('#app details').last().locator('summary').click();await p.locator('[data-edit="rule"][data-index="8"]').click();await p.locator('[data-del-edit]').click();assert.equal((await own()).personal.rules.length,8);
+  await go('mood');await p.locator('[data-emotion]').first().click();await p.locator('#moodForm [name=f8]').fill('分担を相談する');await go('library');await go('mood');assert.equal(await p.locator('#moodForm [name=f8]').inputValue(),'分担を相談する');await p.locator('#moodForm .primary').click();assert.equal((await own()).personal.moods.length,1);
   await go('daily');await p.locator('#reflect select').first().selectOption('実践できた');await p.locator('#reflect .primary').click();
   await go('weekly');await p.locator('#reflect textarea').last().fill('意見を尋ねる');await p.locator('#reflect .primary').click();
   await go('cases');await p.locator('[data-case="12"]').click();await p.locator('[data-choice="1"]').click();assert((await body()).includes('相互協力'));await go('cases');await p.locator('[data-case="0"]').click();await p.locator('#caseAnswer').fill('期限と影響を伝える');await p.locator('#reveal').click();await p.locator('#caseNext').fill('事実を確認する');await p.locator('#saveCase').click();
@@ -47,7 +51,7 @@ const url = process.env.THINKING_URL || 'http://127.0.0.1:8080/thinking-lab/';
   }
   await p.evaluate(()=>navigator.serviceWorker.ready);await p.reload();await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
   await context.setOffline(true);await p.reload();await p.waitForSelector('#homeQ');await p.locator('#homeQ').fill('頼る');await p.locator('#homeRows button').first().click();assert(await p.locator('#quickPhrase').count());await go('review');await p.locator('[data-reset-all]').click();assert.equal((await own()).logs.length,0);
-  assert.deepEqual(errors,[]);console.log('PASS '+size.width+'×'+size.height+' — 149 lessons, 110 cards, 77 cases, legacy migration, CRUD, JSON roundtrip, offline reload');await context.close();
+  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);console.log('PASS '+size.width+'×'+size.height+' — 149 lessons, 110 cards, 77 cases, legacy migration, CRUD, JSON roundtrip, offline reload');await context.close();
  }
  } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
