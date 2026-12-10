@@ -1,0 +1,20 @@
+name: Verify Thinking Lab
+on:
+  pull_request:
+    paths:
+      - 'thinking-lab/**'
+      - 'verify-thinking.cjs'
+      - '.github/workflows/verify-thinking.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --ignore-scripts playwright-core@1.56.1
+      - run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 &
+          node verify-thinking.cjs
