@@ -125,25 +125,25 @@ const labels={today:['HOME','ホーム','⌂'],scenes:['QUICK','場面','↗'],l
 nav.querySelectorAll('button[data-page]').forEach(b=>{const t=labels[b.dataset.page];if(t){b.innerHTML='<span class="nav-symbol" aria-hidden="true">'+t[2]+'</span><span class="nav-en">'+t[0]+'</span><span class="nav-ja">'+t[1]+'</span>';b.setAttribute('aria-label',t[1]+' '+t[0]);}});
 const capitalCategories=[...new Set(CAPITAL_LESSONS.map(x=>x.category))];
 const wordCategories=[...new Set(CAPITAL_WORDS.map(x=>x.category))];
-let wordQuery='',wordCat='',wordMode='all',wordLimit=30;
+let wordQuery='',wordCat='',wordMode='new',wordLimit=30;
 function wordState(){const p=S.capitalWords;if(!p||!Array.isArray(p.known)||!Array.isArray(p.saved))return {known:[],saved:[]};return p;}
 function wordMatches(){const tokens=qclean(wordQuery).split(' ').filter(Boolean),p=wordState();
- return CAPITAL_WORDS.filter(w=>(!wordCat||w.category===wordCat)&&(wordMode==='all'||wordMode==='saved'&&p.saved.includes(w.id)||wordMode==='known'&&p.known.includes(w.id)||wordMode==='new'&&!p.known.includes(w.id))&&tokens.every(t=>qclean([w.term,w.english,w.meaning,w.example,w.category].join(' ')).includes(t)));
+ return CAPITAL_WORDS.filter(w=>(!wordCat||w.category===wordCat)&&(wordMode==='all'||wordMode==='saved'&&p.saved.includes(w.id)&&!p.known.includes(w.id)||wordMode==='known'&&p.known.includes(w.id)||wordMode==='new'&&!p.known.includes(w.id))&&tokens.every(t=>qclean([w.term,w.english,w.meaning,w.example,w.category].join(' ')).includes(t)));
 }
-function wordOptions(){return '<div class="capital-chips">'+[['all','すべて'],['saved','★ 保存'],['new','未理解'],['known','✓ 理解済み']].map(([k,t])=>'<button type="button" data-word-mode="'+k+'" aria-pressed="'+(wordMode===k)+'">'+t+'</button>').join('')+'</div>';}
+function wordOptions(){const p=wordState(),left=CAPITAL_WORDS.length-p.known.length;return '<div class="capital-chips">'+[['new','未理解 '+left],['known','アーカイブ '+p.known.length],['saved','★ 保存（未理解）'],['all','全用語']].map(([k,t])=>'<button type="button" data-word-mode="'+k+'" aria-pressed="'+(wordMode===k)+'">'+t+'</button>').join('')+'</div>';}
 window.capitalWordsPage=function(){
- return '<section class="capital-heading"><p class="eyebrow">BUSINESS VOCABULARY</p><h2>ビジネス用語集</h2><p>会議・仕事・新聞で見かける言葉を、10〜30秒で理解する。</p></section><section class="panel capital-search"><label for="wordQ">用語・略語・日本語から探す</label><input type="search" id="wordQ" value="'+esc(wordQuery)+'" placeholder="例：ROIC、監査、キャッシュフロー"><label for="wordCategory">分野</label><select id="wordCategory"><option value="">全分野</option>'+wordCategories.map(c=>'<option value="'+esc(c)+'" '+(wordCat===c?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select><div id="wordModes">'+wordOptions()+'</div><p id="wordProgress" class="muted"></p></section><p id="wordCount" role="status" class="capital-count"></p><div id="wordResults" class="word-results"></div><details class="panel"><summary>用語集の参考資料・注意事項</summary><p>定義と数値例は独自の入門解説です。略語や指標の定義は企業・業界によって異なる場合があります。税制・会計基準の適用判断は対象国・年度・個別条件を確認してください。各分野の参考先であり、全用語を個別に原典と照合したものではありません。</p>'+Object.values(CAPITAL_SOURCES).map(([t,u])=>'<p><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(t)+'</a></p>').join('')+'</details>';
+ return '<section class="capital-heading"><p class="eyebrow">BUSINESS VOCABULARY</p><h2>ビジネス用語集</h2><p>理解した用語は自動でアーカイブへ。未理解の言葉に集中する。</p></section><section class="panel capital-search"><label for="wordQ">用語・略語・日本語から探す</label><input type="search" id="wordQ" value="'+esc(wordQuery)+'" placeholder="例：ROIC、監査、キャッシュフロー"><label for="wordCategory">分野</label><select id="wordCategory"><option value="">全分野</option>'+wordCategories.map(c=>'<option value="'+esc(c)+'" '+(wordCat===c?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select><div id="wordModes">'+wordOptions()+'</div><p id="wordProgress" class="muted"></p></section><p id="wordCount" role="status" class="capital-count"></p><div id="wordResults" class="word-results"></div><details class="panel"><summary>用語集の参考資料・注意事項</summary><p>定義と数値例は独自の入門解説です。略語や指標の定義は企業・業界によって異なる場合があります。税制・会計基準の適用判断は対象国・年度・個別条件を確認してください。各分野の参考先であり、全用語を個別に原典と照合したものではありません。</p>'+Object.values(CAPITAL_SOURCES).map(([t,u])=>'<p><a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(t)+'</a></p>').join('')+'</details>';
 };
 function renderCapitalWords(){
  if(page!=='words'||!$('#wordResults'))return;
  const p=wordState(),list=wordMatches();
  $('#wordProgress').textContent='理解済み '+p.known.length+' / '+CAPITAL_WORDS.length+'語 · 保存 '+p.saved.length+'語';
- $('#wordCount').textContent=list.length+'語 / '+CAPITAL_WORDS.length+'語';
+ $('#wordCount').textContent=({'new':'未理解','known':'理解済みアーカイブ','saved':'保存した未理解用語','all':'全用語'}[wordMode]||'用語')+' · '+list.length+'語 / '+CAPITAL_WORDS.length+'語';
  $('#wordModes').innerHTML=wordOptions();
  $('#wordResults').innerHTML=list.slice(0,wordLimit).map(w=>{
   const known=p.known.includes(w.id),saved=p.saved.includes(w.id),src=CAPITAL_SOURCES[w.source];
-  return '<article class="panel word-card"><div class="word-top"><span class="eyebrow">'+esc(w.category)+'</span><button class="word-star" data-word-save="'+w.id+'" aria-pressed="'+saved+'" aria-label="'+(saved?'保存を解除':'保存する')+'：'+esc(w.term)+'">'+(saved?'★':'☆')+'</button></div><h3>'+esc(w.term)+'</h3><p class="word-english">'+esc(w.english)+'</p><p class="word-meaning">'+esc(w.meaning)+'</p><p class="word-example"><b>例</b> '+esc(w.example)+'</p><div class="row between"><button data-word-known="'+w.id+'" aria-pressed="'+known+'">'+(known?'✓ 理解済み':'理解した')+'</button><a class="subtle" href="'+esc(src[1])+'" target="_blank" rel="noopener noreferrer">分野の参考資料 ↗</a></div></article>';
- }).join('')+(list.length>wordLimit?'<button class="capital-more" data-word-more="1">さらに表示（残り '+(list.length-wordLimit)+'語）</button>':'')||'<div class="panel"><p>該当する用語はありません。検索語・分野・絞り込みを変更してください。</p></div>';
+  return '<article class="panel word-card"><div class="word-top"><span class="eyebrow">'+esc(w.category)+'</span><button class="word-star" data-word-save="'+w.id+'" aria-pressed="'+saved+'" aria-label="'+(saved?'保存を解除':'保存する')+'：'+esc(w.term)+'">'+(saved?'★':'☆')+'</button></div><h3>'+esc(w.term)+'</h3><p class="word-english">'+esc(w.english)+'</p><p class="word-meaning">'+esc(w.meaning)+'</p><p class="word-example"><b>例</b> '+esc(w.example)+'</p><div class="row between"><button data-word-known="'+w.id+'" aria-pressed="'+known+'">'+(known?'未理解に戻す':'理解した →')+'</button><a class="subtle" href="'+esc(src[1])+'" target="_blank" rel="noopener noreferrer">分野の参考資料 ↗</a></div></article>';
+ }).join('')+(list.length>wordLimit?'<button class="capital-more" data-word-more="1">さらに表示（残り '+(list.length-wordLimit)+'語）</button>':'')||'<div class="panel"><p>'+(wordQuery||wordCat?'該当する用語はありません。全用語も検索できます。':wordMode==='new'?'未理解の用語はありません。アーカイブで復習できます。':wordMode==='known'?'まだアーカイブされた用語はありません。「理解した」を押すとここに移動します。':'該当する用語はありません。')+'</p><div class="row"><button data-word-mode="all">全用語を見る</button><button data-word-mode="known">アーカイブを見る</button></div></div>';
 }
 function bindCapitalWords(){
  const q=$('#wordQ'),c=$('#wordCategory');if(!q||!c)return;
@@ -157,6 +157,7 @@ function toggleWord(id,k){
  S.capitalWords={known:[...p.known],saved:[...p.saved],[k]:a};
  if(!save('',true)){if(old===undefined)delete S.capitalWords;else S.capitalWords=old;return;}
  renderCapitalWords();
+ if(k==='known'){const t=$('#toast');if(t)t.textContent=a.includes(id)?'理解済みアーカイブへ移動しました。':'未理解の一覧へ戻しました。';}
 }
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
