@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'thinking-lab-shell:' + scope + ':';
-const cacheName = prefix + '6.0.2';
+const cacheName = prefix + '6.2.0';
 const shell = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell.map(path => new Request(path, {cache:"reload"})))).then(() => self.skipWaiting()));
