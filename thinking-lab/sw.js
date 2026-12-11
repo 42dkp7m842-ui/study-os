@@ -1,7 +1,7 @@
 const scope = self.registration.scope;
 const prefix = 'thinking-lab-shell:' + scope + ':';
-const cacheName = prefix + '6.5.0';
-const shell = ['./', './index.html', './ux-v63.js', './manifest.webmanifest', './capital-192.png', './capital-512.png', './capital-icon.svg'];
+const cacheName = prefix + '6.6.0';
+const shell = ['./', './index.html', './ux-v63.js', './capital-content-v66.js', './manifest.webmanifest', './capital-192.png', './capital-512.png', './capital-icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell.map(path => new Request(path, {cache:"reload"})))).then(() => self.skipWaiting()));
 });
