@@ -14,7 +14,7 @@ const Board=(()=>{
  }
  function booking(date){
   if(date<'2026-12-12'||![5,6].includes(dow(date)))return [];
-  const fri=dow(date)===5,start=fri?'22:30':week(date).meetingTime||'17:00';
+  const fri=dow(date)===5,start=fri?'22:30':week(date).meetingTime||'06:00';
   return [{id:date+'/management',board:true,date,origin:date,start,end:hh(mins(start)+(fri?15:60)),category:'経営',fixed:true,name:fri?'週次仮締め・会議準備':kinds.slice(0,levels(date)+1).join('・')+'経営会議'}];
  }
  function stats(w){
@@ -67,6 +67,7 @@ const Board=(()=>{
  function report(w){
   const r=week(w),s=stats(w),n=week(shift(w,7));
   return [range(w),'週次経営報告書 '+w+' 〜 '+shift(w,6),'目標 '+(r.goal||'未設定'),'当初 '+fmt(s.initial)+(r.initial==null?'（仮）':'')+' / 修正後 '+fmt(s.budget)+' / 実績 '+fmt(s.actual)+' / 差異 '+(s.actual-s.budget)+'分 / 見込 '+fmt(s.forecast),
+  ...(r.weeklyReport?['今週の振り返り '+r.weeklyReport.reflection,'保存時の現在地 '+r.weeklyReport.position,r.weeklyReport.comment]:[]),
   'KPI 稼働日 '+s.days+' / '+(r.activeTarget??6)+'日　先行指標 スマホ隔離セッション '+s.focus+' / '+(r.focusTarget??6)+'回',
   ...weekDays(w).map(d=>d+' '+(day(d).mode||(!dow(d)?'休息':modes[0]))+' '+fmt(state.logs.filter(l=>l.date===d).reduce((a,l)=>a+l.minutes,0))+' 統制 '+[0,1,2].filter(i=>day(d)[i===1?'phone':'check'+i]).length+'/3'),
   ...supplement.map(([k,l])=>l+' '+(r[k]??'未記入')),'差異要因 '+(r.reason||'未分析'),...(r.issues||[]).map(x=>(x.done?'完了':'対応中')+' '+x.issue+' → 根因 '+x.cause+' → '+x.fix+' 期限 '+x.due),
@@ -75,13 +76,47 @@ const Board=(()=>{
  const promptText=w=>'個人経営のレビューをお願いします。以下の記録から、予実差異の根因、先行指標の妥当性、翌週案の実現性を検討し、日曜休息を守る改善案を優先順に3件、具体的な初動とともに提示してください。未記録と未実施を区別してください。\n\n'+report(w);
  const field=(key,label,v='',type='text',extra='')=>`<label>${label}<input name="${key}" value="${esc(v)}" type="${type}" ${type==='number'?'min="0" max="'+(key==='activeTarget'?7:10080)+'"':''} ${extra}></label>`;
  const form=(key,html,label='保存')=>`<form onsubmit="event.preventDefault();Board.submit(this,'${key}')">${html}<button>${label}</button></form>`;
+ function position(w,s){
+  const r=week(w),end=shift(w,6),asOf=end<today()?end:today();
+  const timeGoal=s.budget>0?fmt(s.actual)+' / '+fmt(s.budget)+'（'+Math.round(100*s.actual/s.budget)+'%）':fmt(s.actual)+'（目標時間未設定）';
+  const rows=['今週の学習時間　'+timeGoal,'稼働日　'+s.days+' / '+(r.activeTarget??6)+'日'];
+  if(r.goal)rows.unshift('今週の目標　'+r.goal);
+  if(r.kpi)rows.push(r.kpi+' ／ 実績 '+(r.result||'未記入'));
+  const goals=goalList().filter(g=>g.subject&&!g.done&&goalDateOK(g.date)&&g.date>=asOf).sort((a,b)=>a.date.localeCompare(b.date));
+  if(goals.length){
+   const g=goals[0],metric=goalCalculate(g,state.logs,asOf,w);
+   let text=g.label+'　期限まで'+metric.days+'日';
+   if(metric.baseline)text+=' ／ 基準日から '+fmt(metric.since)+'実施・残り'+fmt(metric.remaining);
+   rows.push(text);
+  }
+  return rows.join('\n');
+ }
+ function weeklyPage(w,s,time){
+  const r=week(w),saved=r.weeklyReport,history=Object.keys(data().weeks||{}).filter(k=>goalDateOK(k)).sort().reverse();
+  const progress=position(w,s);
+  const archive=history.map(k=>{
+   const item=week(k),entry=item.weeklyReport;
+   const content=entry?['今週の振り返り',entry.reflection||'未記入','目標に対する現在地',entry.position,entry.comment,'来週の予定',entry.plan||'未記入'].filter(Boolean).join('\n'):item.snapshot||item.approvals?.at(-1)?.report||[item.minutes,item.plan,item.goal].filter(Boolean).join('\n');
+   return '<details><summary>'+k+' の週'+(entry?' · 週報':' · 既存記録')+'</summary><pre>'+esc(content||'週間設定・計画あり')+'</pre><button class="secondary" onclick="Board.open(\''+k+'\')">この週を開く</button></details>';
+  }).join('');
+  return `<section class="mc-cover"><h2>週報</h2><p>${w} 〜 ${shift(w,6)}　／　土曜 ${time}–${hh(mins(time)+60)}</p></section>
+  <form class="card weekly-form" onsubmit="event.preventDefault();Board.submit(this,'weekly')">
+  ${week(shift(w,-7)).plan?'<p><small>前週に決めた今週の予定</small><br>'+esc(week(shift(w,-7)).plan)+'</p>':''}
+  ${managementField('reflection','今週はどうだったか',saved?.reflection??r.minutes,'memo')}
+  <h3>目標に対する現在地</h3><pre>${esc(progress)}</pre>
+  ${managementField('comment','進み具合について一言（任意）',saved?.comment,'memo')}
+  ${managementField('plan','来週の予定',r.plan,'memo')}
+  <button>週報を保存</button>${saved?'<small role="status">保存済み · '+esc(saved.date)+'</small>':''}</form>
+  <details class="card"><summary>過去の週報・週の切り替え</summary>
+  <label>表示する週<input type="date" value="${w}" onchange="if(this.value)Board.open(this.value)"></label><button class="secondary" onclick="Board.open()">今週へ戻る</button>${archive||'<p>保存した週報がここに並びます。</p>'}</details>`;
+ }
  function view(){
-  const w=monday(),sat=shift(w,5),r=week(w),s=stats(w),n=week(shift(w,7)),b=booking(sat)[0],time=b?.start||'17:00';
+  const w=monday(),sat=shift(w,5),r=week(w),s=stats(w),n=week(shift(w,7)),b=booking(sat)[0],time=b?.start||'06:00';
   const clash=weekDays(w).slice(4,6).flatMap(d=>booking(d).flatMap(t=>storedDayItems(d).filter(e=>!e.board&&e.start<t.end&&e.end>t.start).map(e=>d+' '+e.name)));
   const cards=[['当初予算'+(r.initial==null?'（仮）':''),s.initial],['修正後予算',s.budget],['実績',s.actual],['着地見込み',s.forecast]];
   const section=(title,html)=>`<details class="card"><summary>${title}</summary>${html}</details>`;
   let at=mins(time);
-  return `<div class="mc"><section class="mc-cover"><small>WEEKLY PERFORMANCE</small><h2>経営概況</h2><input aria-label="対象週の日付" type="date" value="${w}" onchange="if(this.value)Board.open(this.value)"><div class="mc-row"><button aria-label="前週" onclick="Board.open('${shift(w,-7)}')">‹</button><button onclick="Board.open()">${w} — ${shift(w,6).slice(5)} ／ 今週へ</button><button aria-label="翌週" onclick="Board.open('${shift(w,7)}')">›</button></div></section>
+  return `<div class="mc">${weeklyPage(w,s,time)}<details class="card"><summary>詳細な経営管理・会議設定</summary>
   <section class="card"><h3>${esc(r.goal||'今週の経営目標を設定')}</h3><div class="mc-grid">${cards.map(([k,v])=>`<div><small>${k}</small><strong>${fmt(v)}</strong></div>`).join('')}</div>
   <progress max="${s.budget||1}" value="${s.actual}"></progress><p>予算差異　${s.actual-s.budget}分　／　着地差異　${s.forecast-s.budget}分</p>
   <p>KPI　稼働 ${s.days} / ${r.activeTarget??6}日<br>先行指標　スマホ隔離 ${s.focus} / ${r.focusTarget??6}回</p>
@@ -100,11 +135,18 @@ const Board=(()=>{
   ${section('06　計画承認・議事録',form('notes',managementField('notes',kinds[period]+'議事録・レビュー結果',r[noteKeys[period]],'memo'))+'<p>'+esc(r.plan||'翌週案を保存してください')+' ／ '+(r.nextBudget??'—')+'分</p><button onclick="Board.approve()">翌週へ承認反映</button><p>'+esc(r.approved||'未承認')+'</p>')}
   ${section('承認済み報告書', (r.approvals||[]).slice().reverse().map(a=>'<details><summary>'+esc(a.date)+'</summary><pre>'+esc(a.report)+'</pre></details>').join('')||'承認履歴なし')}
   ${section('標準業務手順（SOP）・経営規程',form('rules',field('sop','標準業務手順',data().policy?.sop||defaults.sop)+field('rules','経営規程',data().policy?.rules||defaults.rule)+field('control','内部統制・スマホ対策',data().policy?.control)))}
-  </div>`;
+  </details></div>`;
  }
  function submit(f,key){
   const v=Object.fromEntries(new FormData(f));
   for(const k of ['initial','revised','activeTarget','focusTarget','nextBudget'])if(k in v)v[k]=v[k]===''?null:Number(v[k]);
+  if(key==='weekly'){
+   const w=monday(),summary={date:today(),reflection:v.reflection.trim(),comment:v.comment.trim(),plan:v.plan.trim(),position:position(w,stats(w))};
+   return update(w,r=>{
+    if(r.plan!==summary.plan)delete r.approved;
+    r.plan=summary.plan;r.weeklyReport=summary;
+   });
+  }
   if(key==='plan'&&!v.plan.trim())return alert('翌週の行動を入力してください');
   if(key==='extra')v.remaining=v.remaining===''?null:Number(v.remaining);
   if(v.activeTarget>7)return alert('稼働日は7日以内です');
@@ -147,6 +189,7 @@ const Board=(()=>{
    if(!/^\d{4}-\d\d-\d\d$/.test(date)||!obj(r))fail();
    for(const key of ['initial','revised','nextBudget','activeTarget','focusTarget'])if(r[key]!=null&&(!Number.isInteger(r[key])||r[key]<0||r[key]>10080))fail();
    if(r.activeTarget>7||r.meetingTime!=null&&(!/^([01]\d|2[0-3]):[0-5]\d$/.test(r.meetingTime)||mins(r.meetingTime)>1380))fail();
+   if(r.weeklyReport!=null&&(!obj(r.weeklyReport)||!['date','reflection','comment','plan','position'].every(k=>typeof r.weeklyReport[k]==='string')))fail();
    for(const k of ['issues','decisions'])if(r[k]!=null&&(!Array.isArray(r[k])||!r[k].every(obj)))fail();
   }
  }

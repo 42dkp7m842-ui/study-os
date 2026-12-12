@@ -36,3 +36,9 @@ body[data-view=today]::before{display:none}
 body[data-view=today] .summit-hero{position:relative}
 :root[data-theme] body[data-view=today] #app .summit-hero::after{content:""!important;display:block!important;position:absolute;inset:0 calc(50% - 50vw) 0;z-index:-1;background:linear-gradient(to top,var(--canvas),transparent 35%),linear-gradient(95deg,var(--executive-hero-left),var(--executive-hero-mid) 38%,transparent 85%),var(--executive-mountain) center 55%/cover,url('./summit.jpg') center/cover}
 @media(max-width:360px){body header h1{font-size:16px}.mc-cover{padding:15px 9px}.mc-row{gap:4px}.mc-step{font-size:14px!important}}
+
+.mc .weekly-form{padding:16px}
+.weekly-form label,.weekly-form h3{font-weight:650;margin:0 0 8px}
+.weekly-form textarea{display:block;width:100%;margin:6px 0 16px}
+.weekly-form pre{border-left:3px solid var(--accent);padding-left:12px}
+.weekly-form small{display:block;margin-top:8px}
