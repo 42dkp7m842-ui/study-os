@@ -1,23 +1,23 @@
 {
-  "name": "Study OS｜学習を実行する",
-  "short_name": "Study OS",
+  "name": "MANAGEMENT & CO. — STRATEGY & OPERATIONS",
+  "short_name": "M&C",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#10161e",
-  "theme_color": "#10161e",
+  "background_color": "#0C2118",
+  "theme_color": "#0C2118",
   "icons": [
     {
-      "src": "summit-icon-192.png",
+      "src": "management-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "summit-icon-512.png",
+      "src": "management-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

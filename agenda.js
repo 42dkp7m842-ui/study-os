@@ -97,6 +97,8 @@ function baseDay(date){
     const legacy=[start,end,subject,kind].join('|');
     if(!(state.blockMoves||[]).some(m=>m.origin===date&&m.key===legacy))add(key,start,end,kind==='buffer'?'学習予備':subject);
   }
+  const meeting=typeof meetingSlot==='function'&&meetingSlot(date);
+  if(meeting)add('management',meeting[0],meeting[1],'経営会議',meeting[2]);
   return list;
 }
 function storedDayItems(date){
@@ -319,6 +321,7 @@ function studyProgress(date,row,taskId,choice){
   return {planned,actual,status};
 }
 function timetableEntry(date,row,item){
+  if(item?.category==='経営会議')return '<div class="card"><b>'+esc(row.start)+'–'+esc(row.end)+'</b>　'+esc(row.name)+' <button class="secondary" onclick="managementWeek=weekStart(\''+date+'\');go(\'management\')">会議を開く</button></div>';
   const lesson=row.subject!==undefined;
   const separate=lesson||item?.missed;
   const key=lesson?lessonStatusKey(date,row):item.id;

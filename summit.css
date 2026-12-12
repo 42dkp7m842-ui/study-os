@@ -160,3 +160,14 @@ body[data-view=today] #app .summit-hero::before,body[data-view=today] #app .summ
 body[data-view=today]>header{background:transparent!important;box-shadow:none}
 body[data-view=today]>main{margin:0 auto}
 :root[data-theme=dark] body[data-view=today] .summit-hero h2{color:var(--text)}
+
+:root{--canvas:#f5f3ed;--hero-shade:#f5f3ed}
+:root[data-theme=dark]{--canvas:#0c2118;--panel:#14271f;--inset:#21392c;--accent:#e4ddc7;--link:#e4ddc7;--active-bg:#314838;--text:#f5f3ed;--sub:#c7d3c9;--edge:#496353;--schedule-bg:#20382b;--control:#14271f;--executive-hero-left:#0c2118ee;--executive-hero-mid:#0c211899;--executive-hero-top:#0c211855}
+header h1 small{display:block;font:600 .55rem/1.8 system-ui;letter-spacing:.18em;color:var(--sub)}
+header>div{flex-wrap:wrap;gap:6px}
+.management-form{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.management-form h3{grid-column:1/-1}
+.management-form label,.operations label{display:block;min-width:0}
+.management-form input,.management-form textarea{display:block;width:100%;box-sizing:border-box}
+.report{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.7}
+.operations{border-inline-start:3px solid var(--accent)}
