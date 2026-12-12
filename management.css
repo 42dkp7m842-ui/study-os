@@ -1,5 +1,33 @@
 :root[data-theme=light]{--canvas:#F5F3ED;--accent:#143e2d;--hero-shade:#F5F3ED}
-:root[data-theme=dark]{--canvas:#0C2118;--panel:#14271F;--inset:#20392d;--text:#faf7ef;--sub:#c6d4c9;--edge:#385545;--accent:#E4DDC7;--link:#E4DDC7;--active-bg:#2a4938;--active-text:#fffbea;--track:#355343;--chart:#98b29a;--chart-end:#E4DDC7;--button-ink:#0C2118;--executive-hero-left:#0c2118fa;--executive-hero-mid:#0c21188c;--executive-hero-top:#0c211877}
+/* Dark palette for the management workspace. */
+:root[data-theme=dark]{
+  --canvas:#0A1711;
+  --panel:#14251C;
+  --inset:#1B3024;
+  --text:#F5F3ED;
+  --sub:#BDCDC1;
+  --edge:#3E5748;
+  --accent:#E4DDC7;
+  --link:#E4DDC7;
+  --active-bg:#294437;
+  --active-text:#F5F3ED;
+  --track:#30483A;
+  --chart:#95B49F;
+  --chart-end:#E4DDC7;
+  --button-ink:#0C2118;
+  --control:#14251C;
+  --schedule-bg:#1B3024;
+  --schedule-stroke:#3E5748;
+  --schedule-ink:#F5F3ED;
+  --schedule-time:#E4DDC7;
+  --schedule-sub:#BDCDC1;
+  --executive-hero-left:#0A1711F7;
+  --executive-hero-mid:#0C2118AD;
+}
+:root[data-theme=dark] .mc-cover{
+  background-image:linear-gradient(90deg,#0C2118FA,#0C2118B8),url('./summit.jpg');
+}
+:root[data-theme=dark] .mc-grid strong{color:var(--text)}
 :root[data-theme] body>header{background:#0C2118!important;color:#E4DDC7;padding:calc(14px + env(safe-area-inset-top)) 14px 12px}
 body header h1{font:normal clamp(18px,4.6vw,26px)/1.2 Georgia,serif;letter-spacing:.04em}
 header h1 span{display:block;font:10px/2 system-ui;letter-spacing:.24em}
