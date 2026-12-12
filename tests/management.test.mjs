@@ -43,3 +43,19 @@ test('v49 goals, modes, minutes, forecasts and past approvals stay readable',()=
  assert.equal(run("Board.stats('2026-12-21').forecast"),40);
  for(const v of ['old notes','old report','old KPI','SOP'])assert.ok(elements.app.innerHTML.includes(v));
 });
+test('nightly review is 30 minutes every day and respects meetings, sleep and custom events',()=>{
+ run("state=seed();weekCache.clear()");
+ for(const d of run("weekDays('2026-12-14')")){
+  const rows=run("dayItems('"+d+"')");
+  const [n]=rows.filter(e=>e.nightly);
+  assert.equal(rows.filter(e=>e.nightly).length,1);
+  assert.equal(run("mins('"+n.end+"')-mins('"+n.start+"')"),30);
+  assert.ok(rows.filter(e=>!e.nightly&&!['FAR','学習予備'].includes(e.category)).every(e=>e.start>=n.end||e.end<=n.start));
+  assert.ok(run("planSlots('"+d+"').filter(s=>s.date==='"+d+"').every(s=>s.start>='"+n.end+"'||s.end<='"+n.start+"')"));
+ }
+ assert.equal(run("dayItems('2026-12-18').find(e=>e.nightly).start"),'21:30');
+ assert.equal(run("dayItems('2026-12-20').find(e=>e.nightly).start"),'22:30');
+ run("state.events.push({date:'2026-12-20',id:'custom',name:'call',start:'22:30',end:'23:00'})");
+ assert.equal(run("dayItems('2026-12-20').find(e=>e.nightly).start"),'21:30');
+ assert.ok(!run("dayItems('2026-12-11').some(e=>e.nightly)"));
+});

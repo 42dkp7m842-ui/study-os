@@ -6,7 +6,7 @@ const tabIcons={
  review:'M3 3v18h18 M7 17v-4 M12 17V9 M17 17V5',
  more:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z'
 };
-const parentTab={day:'week',calendar:'week',focus:'today',settings:'more',habits:'more',music:'more',strategy:'more'};
+const parentTab={night:'today',day:'week',calendar:'week',focus:'today',settings:'more',habits:'more',music:'more',strategy:'more'};
 const positions={};
 const openPanels=new Map();
 function nav(){const active=parentTab[tab]||tab;$('tabs').innerHTML=Object.entries(sections).map(([id,name])=>`<button aria-current="${active===id?'page':'false'}" onclick="go('${id}')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${tabIcons[id]}"/></svg>${name}</button>`).join('')}

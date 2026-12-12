@@ -42,3 +42,13 @@ body[data-view=today] .summit-hero{position:relative}
 .weekly-form textarea{display:block;width:100%;margin:6px 0 16px}
 .weekly-form pre{border-left:3px solid var(--accent);padding-left:12px}
 .weekly-form small{display:block;margin-top:8px}
+body[data-view=night]{display:flex;flex-direction:column}
+body[data-view=night] main{order:1;margin:0 auto;width:100%}
+body[data-view=night] #embedded-user-guide{order:2}
+:root[data-theme] .night-link.secondary{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;width:100%;padding:13px 16px;margin:0 0 12px;border-left:3px solid var(--accent);background:var(--panel);color:var(--text)}
+.night-link small{display:block;color:var(--sub);margin-top:4px}
+.night-link span:last-child{font-size:13px;color:var(--accent)}
+#night-form>small{letter-spacing:.05em;margin:14px 0 5px}
+#night-form>small:first-child{margin-top:0}
+#night-form button{width:100%}
+#night-form details{padding:8px 0}
