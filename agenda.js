@@ -97,8 +97,6 @@ function baseDay(date){
     const legacy=[start,end,subject,kind].join('|');
     if(!(state.blockMoves||[]).some(m=>m.origin===date&&m.key===legacy))add(key,start,end,kind==='buffer'?'学習予備':subject);
   }
-  const meeting=typeof meetingSlot==='function'&&meetingSlot(date);
-  if(meeting)add('management',meeting[0],meeting[1],'経営会議',meeting[2]);
   return list;
 }
 function storedDayItems(date){
@@ -109,7 +107,7 @@ function storedDayItems(date){
     id:'missed/'+date+'/'+r.start,date,origin:date,start:r.start,end:r.end,
     category:'振替元',name:r.name||r.reason||'未実行時間',fixed:true,missed:true
   }));
-  return [...baseDay(date),...events,...moves,...missed].filter(e=>!edits[e.id]).concat(Object.values(edits).filter(e=>!e.deleted&&e.date===date).map(e=>{
+  return [...Board.booking(date),...baseDay(date),...events,...moves,...missed].filter(e=>!edits[e.id]).concat(Object.values(edits).filter(e=>!e.deleted&&e.date===date).map(e=>{
     // A status-only copy of the old default must not freeze its old duration.
     // Keep past, completed, manually modified and moved occurrences intact.
     if(date>=cardioShortenStart&&date>=today()&&e.category==='有酸素運動'&&e.id===date+'/sport'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')){
@@ -234,6 +232,7 @@ function restoreException(date,i){
 function editItem(date,i,generated){
   const e=generated||(i==null?{id:'manual/'+uid(),origin:date,date,name:'',category:'その他',start:'18:00',end:'19:00',fixed:true,manual:true}:dayItems(date)[i]);
   if(!e)return;
+  if(e.board)return Board.open(date);
   if(e.missed){
     const record=state.missedTimes.find(r=>r.date===date&&r.start===e.start);
     const name=prompt('この時間に入っていた予定名',e.name);
@@ -321,7 +320,7 @@ function studyProgress(date,row,taskId,choice){
   return {planned,actual,status};
 }
 function timetableEntry(date,row,item){
-  if(item?.category==='経営会議')return '<div class="card"><b>'+esc(row.start)+'–'+esc(row.end)+'</b>　'+esc(row.name)+' <button class="secondary" onclick="managementWeek=weekStart(\''+date+'\');go(\'management\')">会議を開く</button></div>';
+  if(item?.board)return `<div class="timetable-entry"><button class="secondary agenda-row" onclick="Board.open('${date}')">${row.start}–${row.end}　${esc(item.name)}</button></div>`;
   const lesson=row.subject!==undefined;
   const separate=lesson||item?.missed;
   const key=lesson?lessonStatusKey(date,row):item.id;
@@ -466,7 +465,7 @@ function dropAgenda(event,date,start){
  event.preventDefault();let data;
  try{data=JSON.parse(event.dataTransfer.getData('application/x-agenda'))}catch{return}
  if(!Array.isArray(data)||!/^\d{4}-\d{2}-\d{2}$/.test(data[0])||!Number.isInteger(data[1]))return;
- const item=dayItems(data[0])[data[1]];if(!item||item.missed)return;
+ const item=dayItems(data[0])[data[1]];if(!item||item.missed||item.board)return;
  const end=mins(start)+mins(item.end)-mins(item.start);if(end>1440)return alert('この日には収まりません');
  editItem(data[0],data[1]);const f=document.querySelector('dialog[open] form').elements;
  f.date.value=date;f.start.value=start;f.end.value=hh(end);f.date.onchange();

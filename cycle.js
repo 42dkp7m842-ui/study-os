@@ -135,7 +135,7 @@ function latePanel(slots){if(selected!==today()||state.timer)return '';const now
  return `<div class="notice">開始記録のない予定　${late.start}〜${late.end} <button onclick="showRecovery('${late.start}','${late.end<clock?late.end:clock}')">復帰案を確認</button></div>`}
 function showRecovery(start,end){const f=$('missStart');for(let n=f;n;n=n.parentElement)if(n.tagName==='DETAILS')n.open=true;f.value=start;$('missEnd').value=end;f.scrollIntoView({block:'center'})}
 function checkBackup(data){
- if(typeof validateManagement==='function')validateManagement(data?.management);
+ Board.validate(data?.management);
  const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
  if(!object(data)||!object(data.settings)||!object(data.days))throw Error('設定・日付情報が不正です');
  for(const key of ['tasks','logs','reviews','events','missedTimes','habits','experiments','periodAI'])if(data[key]!=null&&(!Array.isArray(data[key])||!data[key].every(object)))throw Error(key+' の形式を確認してください');
