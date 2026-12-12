@@ -1,10 +1,10 @@
 :root[data-theme=light]{
-  --canvas:#DCE5DD;--panel:#F6F8F4;--inset:#E5ECE5;--text:#202D27;--sub:#4B6053;--edge:#B6C5B9;
-  --accent:#28543F;--link:#28543F;--active-bg:#C9DCCD;--active-text:#244C37;--track:#CFDBD0;
-  --chart:#698C75;--chart-end:#28543F;--button-ink:#FFFFFF;--hero-shade:#DCE5DD;
-  --schedule-bg:#EDF3ED;--schedule-stroke:#B6C5B9;--schedule-ink:#202D27;--schedule-time:#28543F;--schedule-sub:#4B6053;
-  --control:#F6F8F4;--control-edge:#93A99A;--control-ink:#202D27;
-  --executive-hero-left:#DCE5DDF5;--executive-hero-mid:#DCE5DDAD;--executive-hero-top:#DCE5DD66;
+  --canvas:#E4E5E6;--panel:#F7F7F7;--inset:#ECEDEE;--text:#252729;--sub:#555A5E;--edge:#C0C3C5;
+  --accent:#34383B;--link:#34383B;--active-bg:#D4D7D9;--active-text:#252729;--track:#D5D7D9;
+  --chart:#777D82;--chart-end:#34383B;--button-ink:#FFFFFF;--hero-shade:#E4E5E6;
+  --schedule-bg:#F0F1F2;--schedule-stroke:#C0C3C5;--schedule-ink:#252729;--schedule-time:#34383B;--schedule-sub:#555A5E;
+  --control:#F7F7F7;--control-edge:#93989C;--control-ink:#252729;
+  --executive-hero-left:#E4E5E6F5;--executive-hero-mid:#E4E5E6AD;--executive-hero-top:#E4E5E666;
 }
 /* Charcoal executive palette; green is reserved for action and positive status. */
 :root[data-theme=dark]{
@@ -78,8 +78,20 @@ body[data-view=night] #embedded-user-guide{order:2}
 :root[data-theme] header .career-launch-icon,:root[data-theme] header .career-launch-copy small{color:#BBD8C2}
 :root[data-theme] body[data-view=today] .mc-switch button:first-child,:root[data-theme] body[data-view=board] .mc-switch button:last-child{background:#ADCDB6;color:#15291D}
 :root[data-theme=dark] body:not([data-view=today]) .summit-hero{background-image:linear-gradient(90deg,#1C1E1F,#1C1E1FDD 28%,#1C1E1F22 80%),linear-gradient(0deg,#1C1E1F,transparent 56%),url('./summit.jpg')}
-:root[data-theme=light] body:not([data-view=today]) .summit-hero{background-image:linear-gradient(90deg,#DCE5DD,#DCE5DDDD 28%,#DCE5DD22 80%),linear-gradient(0deg,#DCE5DD,transparent 56%),url('./summit.jpg')}
+:root[data-theme=light] body:not([data-view=today]) .summit-hero{background-image:linear-gradient(90deg,#E4E5E6,#E4E5E6DD 28%,#E4E5E622 80%),linear-gradient(0deg,#E4E5E6,transparent 56%),url('./summit.jpg')}
 :root[data-theme=dark] .tag:not(.success):not(.warning):not(.danger){background:#3A4140;color:#E1E9E3}
 :root[data-theme=dark] .slot.reserve{background:var(--inset)}
 :root[data-theme=dark] .slot.reserve small{color:var(--sub)}
 :root[data-theme=dark] .mc-cover button{background:#343A39;color:#F1F2EE;border-color:#687971}
+
+/* v55: monochrome light mode; status colors remain semantic. */
+:root[data-theme=light] body>header{background:#25292A!important;color:#F5F5F5;border-color:#505458}
+:root[data-theme=light] header button.secondary,:root[data-theme=light] header a.career-launch{background:#383C40;color:#F5F5F5;border-color:#777C80}
+:root[data-theme=light] header .career-launch-icon,:root[data-theme=light] header .career-launch-copy small{color:#D6D8DA}
+:root[data-theme=light] .mc-switch{border-color:#777C80}
+:root[data-theme=light] body[data-view=today] .mc-switch button:first-child,:root[data-theme=light] body[data-view=board] .mc-switch button:last-child{background:#D8DADD;color:#25292A}
+:root[data-theme=light] .mc-cover{background-image:linear-gradient(90deg,#25292AFA,#34383B55),url('./summit.jpg');color:#F5F5F5}
+:root[data-theme=light] .mc-cover button{background:#34383B;color:#F5F5F5;border-color:#777C80}
+:root[data-theme=light] .tag:not(.success):not(.warning):not(.danger){background:#E0E2E4;color:#34383B}
+:root[data-theme=light] .slot:not(.done):not(.conflict):not(.emergency){border-color:#777D82}
+:root[data-theme=light] input[type=checkbox]{accent-color:var(--accent)}
