@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const elements={},db=new Map();
-const env=vm.createContext({document:{body:{dataset:{}},addEventListener(){},documentElement:{dataset:{}},querySelector:()=>({}),getElementById:id=>elements[id]??={querySelector:()=>({replaceChildren(){}})}},window:{scrollY:0},scrollTo(){},localStorage:{getItem:k=>db.get(k)||null,setItem:(k,v)=>db.set(k,v)},setInterval(){},navigator:{},crypto:require('node:crypto').webcrypto,confirm:()=>true,prompt:()=>'',alert(){},URL});
+const env=vm.createContext({document:{body:{dataset:{}},addEventListener(){},documentElement:{dataset:{}},querySelector:()=>({}),getElementById:id=>elements[id]??={querySelector:()=>({replaceChildren(){}})}},Event,window:{scrollY:0,dispatchEvent(){}},scrollTo(){},localStorage:{getItem:k=>db.get(k)||null,setItem:(k,v)=>db.set(k,v)},setInterval(){},navigator:{},crypto:require('node:crypto').webcrypto,confirm:()=>true,prompt:()=>'',alert(){},URL});
 const run=s=>vm.runInContext(s,env);
 for(const m of fs.readFileSync('index.html','utf8').matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g))run(m[1]?fs.readFileSync(m[1],'utf8'):m[2]);
-for(const tab of ['today','day','week','calendar','tasks','review','more','habits','music','focus','settings','strategy']){env.go(tab);assert.ok(elements.app.innerHTML.length>100)}
+for(const tab of ['today','day','week','calendar','tasks','review','more','habits','music','focus','settings','strategy','management']){env.go(tab);assert.ok(elements.app.innerHTML.length>100)}
 assert.ok(env.strategyView().includes('受験ロードマップ'));
 run("localStorage.setItem('life-os-roadmap-v1',JSON.stringify({REG:'2027-06-01'}));delete state.settings.examDates;migrateStrategy(state)");
 assert.equal(run('state.settings.examDates.REG'),'2027-06-01');
