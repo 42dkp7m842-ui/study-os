@@ -1009,13 +1009,14 @@ window.addEventListener("storage", (e) => {
   if (e.key === key && !dialog.open) location.reload();
 });
 render();
-import("../personal-cloud-sync.mjs").then(({mountPersonalSync})=>mountPersonalSync({
+import("../personal-cloud-sync.mjs?v=62").then(({mountPersonalSync})=>mountPersonalSync({
  scope:"career",
  read:()=>{if(broken||store.getItem(key)!==raw)throw Error("端末データを再読み込みしてください。");return structuredClone(data)},
  validate:v=>{valid(structuredClone(v));},
  empty:v=>!Object.keys(forms).some(k=>Array.isArray(v[k])&&v[k].length),
- safe:()=>!broken&&!dialog.open&&!document.activeElement?.closest("#app input,#app select,#app textarea,#app [contenteditable]"),
+ safe:()=>!broken&&!dialog.open&&!store.getItem(draftKey)&&!document.activeElement?.closest("#app input,#app select,#app textarea,#app [contenteditable]"),
  autoPull:()=>route()==="home"&&!store.getItem(draftKey),
+ openSettings:()=>{location.hash="#settings"},
  apply:v=>{if(store.getItem(draftKey))throw Error("入力途中の下書きがあります。保存してから取り込んでください。");save(v,true)},
  mount:root=>{app.after(root);const update=()=>{root.hidden=route()!=="settings"};window.addEventListener("hashchange",update);update()}
 })).catch(e=>console.warn("Cloud sync unavailable; local data retained",e));
