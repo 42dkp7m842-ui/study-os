@@ -373,8 +373,8 @@ function studyProgress(date,row,taskId,choice){
 }
 function timetableEntry(date,row,item){
   if(item?.autoRest)return autoRestRow(item);
-  if(item?.nightly)return `<div class="timetable-entry"><button class="secondary agenda-row" onclick="Nightly.open('${date}')">${row.start}–${row.end}　寝る前の振り返り ${state.dayNotes?.[date]?.dailyReport?'✓':''}</button></div>`;
-  if(item?.board)return `<div class="timetable-entry"><button class="secondary agenda-row" onclick="Board.open('${date}')">${row.start}–${row.end}　${esc(item.name)}</button></div>`;
+  if(item?.nightly)return execSpecialRow(date,row,`Nightly.open('${date}')`,!!state.dayNotes?.[date]?.dailyReport);
+  if(item?.board)return execSpecialRow(date,row,`Board.open('${date}')`,false);
   const lesson=row.subject!==undefined;
   const separate=lesson||item?.missed;
   const key=lesson?lessonStatusKey(date,row):item.id;
@@ -392,12 +392,10 @@ function timetableEntry(date,row,item){
     ? `editItem('${date}',${row.index})`
     : `editRecovery('${date}','${row.start}','${row.end}','${row.subject}')`;
   return `<div class="timetable-entry" data-status="${esc(status)}">
-    <button draggable="${row.index>=0&&!lesson&&!item?.missed}" ondragstart="event.dataTransfer.setData('application/x-agenda',JSON.stringify(['${date}',${row.index}]))" oncontextmenu="event.preventDefault();this.click()" class="agenda-row secondary" data-category="${esc(row.category)}" onclick="${edit}">
-      <b class="entry-time">${row.start}–${row.end}</b>
-      <span class="entry-title">${esc(row.name)}</span>
-      <small>${esc(row.category)} · ${esc(row.label)}${detail}</small>
+    <button data-edit="${esc(edit)}" data-study="${study?'1':'0'}" draggable="${row.index>=0&&!lesson&&!item?.missed}" ondragstart="event.dataTransfer.setData('application/x-agenda',JSON.stringify(['${date}',${row.index}]))" oncontextmenu="event.preventDefault();this.click()" class="agenda-row secondary" data-category="${esc(row.category)}" onclick="openExecutiveDetail(this)">
+      <b class="entry-time">${row.start}<small>${row.end}</small></b><span class="exec-entry-body"><span class="entry-title">${esc(row.name)}</span><small>${mins(row.end)-mins(row.start)}分 · ${esc(row.category)}${detail}</small></span>
     </button>
-    <select class="quick-status" aria-label="${esc(row.name)}の実施状況" data-date="${date}" data-item="${separate?'':esc(item.id)}" data-key="${esc(key)}" data-start="${row.start}" data-end="${row.end}" data-task="${esc(taskId)}" data-subject="${esc(row.category)}" data-title="${esc(row.name)}" onchange="saveTimetableStatus(this)">${options}</select>
+    <div class="exec-status-control"><span aria-hidden="true">${marks[status]||"○"}</span><select class="quick-status" aria-label="${esc(row.name)}の実施状況" data-date="${date}" data-item="${separate?'':esc(item.id)}" data-key="${esc(key)}" data-start="${row.start}" data-end="${row.end}" data-task="${esc(taskId)}" data-subject="${esc(row.category)}" data-title="${esc(row.name)}" onchange="saveTimetableStatus(this)">${options}</select></div>
     ${row.category==='簿記論'&&date===today()?`<div class="bookkeeping-bridge" data-bookkeeping-date="${date}"><a href="https://42dkp7m842-ui.github.io/bookkeeping-lab/#dailySteps">今日の簿記論演習へ →</a><small data-bookkeeping-progress>進捗未確認（演習履歴を同期してください）</small></div>`:''}
   </div>`;
 }
@@ -443,8 +441,7 @@ function saveTimetableStatus(field){
   document.querySelectorAll('#app details').forEach((d,i)=>{if(i<open.length)d.open=open[i];});
   window.scrollTo(0,y);
 }
-function timetable(date,slots){
-  const items=dayItems(date);
+function scheduleRows(date,slots,items=dayItems(date)) {
   const rows=items.flatMap((e,i)=>{
     if(e.missed||(studyCategory(e.category)&&e.category!=='学習予備'))return [];
     const parts=e.category==='学習予備'?gaps([...fixedParts(date),...slots.filter(s=>s.date===date).map(s=>[mins(s.start),mins(s.end)])],mins(e.start),mins(e.end)):[[mins(e.start),mins(e.end)]];
@@ -456,14 +453,90 @@ function timetable(date,slots){
     rows.push({...slot,name:block?.custom&&block.category!=='学習予備'?block.name+'｜'+slot.title:slot.title,category:slot.subject,label:({required:'学習枠',buffer:'通常予備',emergency:'日曜緊急予備',available:'振替'})[slot.kind],index});
   }
   for(const [a,b] of gaps(rows.map(r=>[mins(r.start),mins(r.end)]).concat(items.filter(e=>e.missed).map(e=>[mins(e.start),mins(e.end)]))))rows.push({start:hh(a),end:hh(b),name:'空き時間'});
-  const active=[],done=[],now=new Date(),clock=hh(now.getHours()*60+now.getMinutes());let marked=false;
+  return rows.sort((a,b)=>a.start.localeCompare(b.start));
+}
+function timetable(date,slots){
+  const items=dayItems(date),rows=scheduleRows(date,slots,items);
+  const active=[],done=[],now=new Date(),clock=hh(now.getHours()*60+now.getMinutes());let marked=false,highlighted=false;
   for(const row of rows.sort((a,b)=>a.start.localeCompare(b.start))){
     if(date===today()&&!marked&&row.end>clock){active.push('<p class="now-line">現在 '+clock+'</p>');marked=true}
-    const html=row.category?timetableEntry(date,row,items[row.index]):`<p class="fine timetable-gap" ondragover="event.preventDefault()" ondrop="dropAgenda(event,'${date}','${row.start}')">${row.start}–${row.end} 空き時間</p>`;
-    (html.includes('data-status="実施済"')?done:active).push(html);
+    let html=row.category?timetableEntry(date,row,items[row.index]):`<div class="exec-gap" ondragover="event.preventDefault()" ondrop="dropAgenda(event,'${date}','${row.start}')"><span>${row.start}–${row.end}</span><small>空き時間 · ${mins(row.end)-mins(row.start)}分</small></div>`;
+    const finished=html.includes('data-status="実施済"');
+    if(!highlighted&&date===today()&&row.end>clock&&!finished&&row.category&&!['睡眠','休憩'].includes(row.category)){html=html.replace('class="timetable-entry"','class="timetable-entry exec-current"');highlighted=true;}
+    (finished?done:active).push(html);
   }
-  return recoveryNotice(date)+(items.some(e=>e.autoRest)?'<p class="fine rest-policy-note">休憩は集中時間に応じて自動確保。学習時間には含めません。</p>':'')+active.join('')+(done.length?'<details><summary>完了済み '+done.length+'件</summary>'+done.join('')+'</details>':'');
+  return '<div class="exec-timeline">'+recoveryNotice(date)+(done.length?'<details class="exec-completed"><summary>✓ 完了済み '+done.length+'件</summary>'+done.join('')+'</details>':'')+active.join('')+'</div>';
 }
+
+function execSpecialRow(date,row,action,done){
+ return `<div class="timetable-entry exec-special" data-status="${done?'実施済':'予定'}"><button class="secondary agenda-row" onclick="${esc(action)}"><b class="entry-time">${row.start}<small>${row.end}</small></b><span class="exec-entry-body"><span class="entry-title">${esc(row.name)}</span><small>${mins(row.end)-mins(row.start)}分 · ${esc(row.category)}</small></span><span class="exec-special-arrow" aria-hidden="true">${done?'✓':'›'}</span></button></div>`;
+}
+function openExecutiveDetail(button){
+ const field=button.closest('.timetable-entry')?.querySelector('.quick-status');
+ if(!field)return;
+ const data={...field.dataset}, study=button.dataset.study==='1';
+ const d=document.createElement('dialog');d.className='agenda-dialog exec-sheet';
+ const title=button.querySelector('.entry-title')?.textContent||data.title;
+ d.innerHTML='<div class="exec-sheet-grip"></div><small class="exec-kicker">SCHEDULE DETAIL</small><h2></h2><p class="fine"></p><div class="exec-sheet-actions"></div>';
+ d.querySelector('h2').textContent=title;d.querySelector('p').textContent=data.start+' – '+data.end+' · '+(mins(data.end)-mins(data.start))+'分';
+ const target=d.querySelector('.exec-sheet-actions');
+ const close=()=>{d.close();d.remove()};
+ function add(label,fn,primary=false){const el=document.createElement('button');el.type='button';el.className=primary?'':'secondary';el.textContent=label;el.onclick=()=>{close();fn()};target.append(el)}
+ if(study&&data.task&&data.task!=='null'&&data.task!=='undefined'){
+   add(state.timer?'計測中の画面へ':'学習を開始',()=>{
+     if(state.timer)return go('focus');
+     selected=data.date;
+     if(data.subject==='簿記論'||data.subject==='財務諸表論'){
+       state.focusDraft={date:data.date,taskId:data.task,subject:data.subject,planStart:data.start,title:data.title};save();go('focus');
+     }else startTimer(data.task,data.subject,data.start);
+     const f=$('duration');if(f)f.value=Math.max(1,Math.min(50,mins(data.end)-mins(data.start)));
+   },true);
+ }
+ for(const [value,label] of [['実施済','✓ 実施済みにする'],['一部実施','◐ 一部実施・実績入力'],['予定','○ 予定に戻す'],['未実施','− 未実施として記録']]){
+   if(!Array.from(field.options).some(o=>o.value===value)||field.value===value)continue;
+   add(label,()=>saveTimetableStatus({dataset:data,value}));
+ }
+ add('予定を編集',()=>{
+   // Dispatch the original edit action via a temporary button; no evaluated user text.
+   const el=document.createElement('button');el.setAttribute('onclick',button.dataset.edit);el.click();
+ });
+ if(study)add('振替を確認',()=>{selected=data.date;go('day');showRecovery(data.start,data.end)});
+ add('閉じる',()=>{});
+ d.addEventListener('cancel',()=>d.remove());document.body.append(d);d.showModal();
+}
+function weekBlockKind(row){
+ if(row.category==='休憩')return 'rest';
+ if(row.subject!==undefined||accountingSubjects.includes(row.category))return 'study';
+ if(row.category==='仕事'||row.category==='経営'||row.category==='日報')return 'work';
+ if(row.category==='睡眠')return 'sleep';
+ return 'life';
+}
+function executiveWeek(w,slots){
+ const dates=w.dates,groups=dates.map(d=>({date:d,items:dayItems(d)})).map(g=>({...g,rows:scheduleRows(g.date,slots,g.items)}));
+ const total=slots.filter(s=>dates.includes(s.date)).reduce((n,s)=>n+mins(s.end)-mins(s.start),0)+groups.flatMap(g=>g.items).filter(e=>accountingSubjects.includes(e.category)).reduce((n,e)=>n+mins(e.end)-mins(e.start),0);
+ const rest=groups.flatMap(g=>g.items).filter(e=>e.category==='休憩').reduce((n,e)=>n+mins(e.end)-mins(e.start),0);
+ const pct=total?Math.round(w.actual*100/total):null;
+ const start=Math.min(360,...groups.flatMap(g=>g.rows.filter(r=>r.category&&r.category!=='睡眠').map(r=>mins(r.start))));
+ const first=Math.floor(start/60)*60,end=1440,scale=.68,height=(end-first)*scale;
+ const times=Array.from({length:Math.floor((end-first)/120)+1},(_,i)=>first+i*120);
+ const cols=groups.map(g=>{
+   const lanes=[];const blocks=g.rows.map((r,i)=>({r,i,a:Math.max(first,mins(r.start)),z:Math.min(end,mins(r.end))})).filter(x=>x.r.category&&x.z>x.a).map(x=>{let lane=lanes.findIndex(v=>v<=x.a);if(lane<0)lane=lanes.length;lanes[lane]=x.z;return {...x,lane}});
+   const width=100/Math.max(1,lanes.length);
+   return '<div class="exec-week-col" style="height:'+height+'px">'+times.map(t=>'<i class="exec-grid-line" style="top:'+((t-first)*scale)+'px"></i>').join('')+blocks.map(({r,i,a,z,lane})=>{const kind=weekBlockKind(r),label=r.start+'–'+r.end+' '+r.name;return '<button type="button" class="exec-week-block '+kind+'" aria-label="'+esc(g.date+' '+label)+'" title="'+esc(label)+'" style="top:'+((a-first)*scale)+'px;height:'+((z-a)*scale)+'px;left:'+(lane*width)+'%;width:'+width+'%" onclick="openExecutiveWeekRow(\''+g.date+'\','+i+')">'+(z-a>=30?'<b>'+esc(kind==='study'?r.category:r.name)+'</b>':'')+(z-a>=65?'<small>'+esc(r.start)+'</small>':'')+'</button>'}).join('')+'</div>';
+ }).join('');
+ return '<section class="card exec-week"><div class="exec-date"><button class="secondary" aria-label="前週" onclick="selected=shift(selected,-7);render()">‹</button><h3>'+esc(dates[0].slice(5)+' — '+dates[6].slice(5))+'</h3><button class="secondary" aria-label="翌週" onclick="selected=shift(selected,7);render()">›</button></div><div class="exec-metrics">'+[['学習予定',fmt(total)],['計画休憩',fmt(rest)],['実績率',pct===null?'—':pct+'%']].map(([l,v])=>'<div><small>'+l+'</small><strong>'+esc(v)+'</strong></div>').join('')+'</div><div class="exec-week-scroll" tabindex="0" aria-label="週間カレンダー 横にスクロール可能"><div class="exec-week-grid"><div></div>'+dates.map(d=>'<button class="secondary exec-week-day" aria-current="'+(d===today()?'date':'false')+'" onclick="selected=\''+d+'\';go(\'day\')">'+esc(names[dow(d)])+'<b>'+Number(d.slice(8))+'</b></button>').join('')+'<div class="exec-week-axis" style="height:'+height+'px">'+times.map(t=>'<span style="top:'+((t-first)*scale)+'px">'+hh(t)+'</span>').join('')+'</div>'+cols+'</div></div><div class="exec-week-legend">'+[['study','学習'],['work','仕事・会議・日報'],['life','生活・運動'],['rest','休憩'],['sleep','睡眠']].map(([k,l])=>'<span><i class="'+k+'"></i>'+l+'</span>').join('')+'</div><small>日付で日次予定へ。ブロックをタップして詳細を開けます。朝6時以前の睡眠は省略。</small></section>';
+}
+function openExecutiveWeekRow(date,i){
+ const items=dayItems(date),rows=scheduleRows(date,planSlots(date),items),r=rows[i];
+ if(!r?.category)return;
+ const item=items[r.index];
+ if(item?.autoRest){alert(r.start+' – '+r.end+'　休憩 '+(mins(r.end)-mins(r.start))+'分');return;}
+ if(item?.nightly)return Nightly.open(date);
+ if(item?.board)return Board.open(date);
+ const tmp=document.createElement('div');tmp.innerHTML=timetableEntry(date,r,item);
+ const btn=tmp.querySelector('.agenda-row');if(btn)openExecutiveDetail(btn);
+}
+
 function editRecovery(date,start,end,subject){
   editItem(date,null,{id:[date,'recovery',start,end,subject].join('/'),date,origin:date,start,end,name:subject,category:subject,fixed:true,recovery:{date,start,end}});
 }
