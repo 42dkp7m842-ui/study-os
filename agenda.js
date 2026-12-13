@@ -477,10 +477,12 @@ function openExecutiveDetail(button){
  const data={...field.dataset}, study=button.dataset.study==='1';
  const d=document.createElement('dialog');d.className='agenda-dialog exec-sheet';
  const title=button.querySelector('.entry-title')?.textContent||data.title;
- d.innerHTML='<div class="exec-sheet-grip"></div><small class="exec-kicker">SCHEDULE DETAIL</small><h2></h2><p class="fine"></p><div class="exec-sheet-actions"></div>';
+ d.setAttribute('aria-labelledby','exec-sheet-title');
+ d.innerHTML='<div class="exec-sheet-head"><small class="exec-kicker">SCHEDULE DETAIL</small><button type="button" class="secondary exec-sheet-close" aria-label="予定詳細を閉じる" autofocus><span aria-hidden="true">×</span><span>閉じる</span></button></div><h2 id="exec-sheet-title"></h2><p class="fine"></p><div class="exec-sheet-actions"></div>';
  d.querySelector('h2').textContent=title;d.querySelector('p').textContent=data.start+' – '+data.end+' · '+(mins(data.end)-mins(data.start))+'分';
  const target=d.querySelector('.exec-sheet-actions');
- const close=()=>{d.close();d.remove()};
+ const close=()=>{if(d.open)d.close();d.remove();if(button.isConnected)button.focus({preventScroll:true})};
+ d.querySelector('.exec-sheet-close').onclick=close;
  function add(label,fn,primary=false){const el=document.createElement('button');el.type='button';el.className=primary?'':'secondary';el.textContent=label;el.onclick=()=>{close();fn()};target.append(el)}
  if(study&&data.task&&data.task!=='null'&&data.task!=='undefined'){
    add(state.timer?'計測中の画面へ':'学習を開始',()=>{
@@ -502,8 +504,7 @@ function openExecutiveDetail(button){
    else editRecovery(data.date,data.start,data.end,data.subject);
  });
  if(study)add('振替を確認',()=>{selected=data.date;go('day');showRecovery(data.start,data.end)});
- add('閉じる',()=>{});
- d.addEventListener('cancel',()=>d.remove());document.body.append(d);d.showModal();
+ d.addEventListener('cancel',e=>{e.preventDefault();close()});document.body.append(d);d.showModal();
 }
 function weekBlockKind(row){
  const subject=row.subject||row.category;
