@@ -256,7 +256,7 @@ function manualTasks(slots){
   const dated=dayItems(selected).filter(e=>accountingSubjects.includes(e.category)).map(e=>({
     id:e.category==='簿記論'?'studying-boki':'studying-zai',value:'agenda-'+e.id,name:e.start+' '+e.name,title:e.name,planStart:e.start,subject:e.category
   }));
-  return planned.concat(dated,state.tasks.filter(t=>selected<accountingStart||t.subject!=='国徴'),selected>=accountingStart?[{id:'studying-boki',subject:'簿記論',name:'スタディング｜簿記論 個別問題'},{id:'studying-zai',subject:'財務諸表論',name:'スタディング｜財務諸表論 理論暗記ツール'}]:[]);
+  return planned.concat(dated,state.tasks,selected>=accountingStart?[{id:'studying-boki',subject:'簿記論',name:'スタディング｜簿記論 個別問題'},{id:'studying-zai',subject:'財務諸表論',name:'スタディング｜財務諸表論 理論暗記ツール'}]:[]);
 }
 
 function taxOnlyDay(date){return date>state.settings.farExam;}
