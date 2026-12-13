@@ -13,7 +13,7 @@ function aiNumber(v,label,min,max,optional=false,integer=true){
  if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max||integer&&!Number.isInteger(v))throw Error(label+'の数値が不正です');
  return v;
 }
-function aiNorm(s){return String(s??'').normalize('NFKC').toLowerCase().replace(/[\s　｜|・:：‐‑–—ー\-_]+/g,'')}
+function aiNorm(s){return String(s??'').normalize('NFKC').toLowerCase().replace(/[\s　｜|・:：‐‑–—\-_]+/g,'')}
 function aiKey(t){return [materialKey(t.subject),t.kind,aiNorm(t.name)].join('|')}
 function aiDecode(text,subject,existing){
  if(typeof text!=='string'||text.length>1000000)throw Error('JSONは100万文字以内に分けてください');
@@ -32,7 +32,7 @@ function aiDecode(text,subject,existing){
    if((raw!==null||speed!==null)&&kind!=='lecture')throw Error('講義時間・再生速度は講義だけに設定してください');
    if(speed!==null&&raw===null)throw Error('再生速度には元の講義時間が必要です');
    const minutes=raw!==null?Math.ceil(raw/(speed??1)):aiNumber(x.minutes,'見積時間',1,12000);
-   const row={subject,kind,name,minutes,status,mastery:0,due:'',source:aiText(x.source,'出典',300)||'AI教材登録',path:aiText(x.path,'章・範囲',180),milestone:aiText(x.milestone,'到達目標',180),priority:1,materialImport:{version:1,estimated:x.estimated!==false,problemCount:problems,lectureMinutes:raw,playbackSpeed:raw===null?null:speed??1}};
+   const row={subject,kind,name,minutes,status,mastery:0,due:'',source:aiText(x.source,'出典',300)||'AI教材登録',path:aiText(x.path,'章・範囲',180),milestone:x.milestone&&/^\d{4}-\d{2}-\d{2}$/.test(x.milestone)?aiText(x.milestone,'マイルストーン日',10):'',priority:'普通',materialImport:{version:1,estimated:x.estimated!==false,problemCount:problems,lectureMinutes:raw,playbackSpeed:raw===null?null:speed??1}};
    const key=aiKey(row),duplicate=known.has(key)?'登録済み':batch.has(key)?'今回の重複':'';
    batch.add(key);rows.push({row,duplicate,index:i});
   }catch(e){issues.push((i+1)+'件目：'+e.message)}
@@ -47,7 +47,7 @@ function aiPrompt(subject){
  '資格：'+group+'、科目：'+title+'（subjectは必ず '+subject+'）。',
  '資料に記載されている教材名・講義回数・章・問題番号を正確に抽出し、講義ごとまたは無理なく分割できる演習単位で1件ずつ登録してください。読めない箇所や資料にない問題数・名称は捏造しないでください。',
  '時間は分単位。講義は元の時間と希望再生速度を指定（既定の例 '+speed+'倍、本人の指示を優先）。元の時間不明なら見積minutesを入力。演習時間は問題数と難易度で推定し、推定ならestimated:true。問題数不明はnull。実際の学習済み状況は私が明示した場合のみ反映し、それ以外はtodo。正答率や学習履歴は作らないでください。',
- 'kindは '+Object.keys(materialKinds).join(', ')+' のいずれか、statusはtodo/active/review/done。最大400件。教材本文やPDF画像は出力せず、管理用メタデータだけ。既存教材を削除・置換しないでください。',
+ 'kindは '+Object.keys(materialKinds).join(', ')+' のいずれか、statusはtodo/active/review/done。milestoneはYYYY-MM-DDまたは空文字。最大400件。教材本文やPDF画像は出力せず、管理用メタデータだけ。既存教材を削除・置換しないでください。',
  'JSONコードブロック1個だけ返してください。形式例（内容は架空例なので資料に置き換える）：',
  JSON.stringify({schema:AI_MATERIAL_SCHEMA,subject,materials:[{name:'第1回 講義',kind:'lecture',path:'第1章',source:'教材名・版・ページ',minutes:75,lectureMinutes:150,playbackSpeed:speed,problemCount:null,estimated:true,status:'todo',milestone:''}]},null,2)
  ].join('\n');
@@ -95,7 +95,7 @@ function materialApprovedSlots(date){
 }
 function materialPlanStatus(date,s){return s.materialItem?s.materialStatus:state.scheduleStatus?.[lessonStatusKey(date,s)]}
 function materialPlanRemaining(subject,start,calibrate=false){
- const all=state.tasks.filter(t=>materialKey(t.subject)===subject),logs=state.logs||[],approved=Object.values(state.agendaEdits||{}).filter(e=>!e.deleted&&e.materialTaskId&&e.date>=today()&&e.status!=='実施済'&&e.status!=='未実施');
+ const all=state.tasks.filter(t=>materialKey(t.subject)===subject&&(subject!=='FAR'||t.materialImport)),logs=state.logs||[],approved=Object.values(state.agendaEdits||{}).filter(e=>!e.deleted&&e.materialTaskId&&e.date>=today()&&e.status!=='実施済'&&e.status!=='未実施');
  const ratios=all.filter(t=>t.status==='done'&&t.minutes>0).map(t=>{
   const actual=logs.filter(l=>l.taskId===t.id&&Number(l.minutes)>0).reduce((n,l)=>n+Number(l.minutes),0);
   return {kind:t.kind,ratio:actual/t.minutes};
@@ -157,7 +157,7 @@ function buildMaterialPlan(subject,start,deadline,hours,calibrate){
 function materialPlanSignature(p){return JSON.stringify([p.subject,p.start,p.deadline,p.hours,p.calibrate,p.total,p.reserved,p.rows])}
 function openMaterialPlan(){
  const subject=materialSubject,{body,close}=materialDialog('科目別学習計画',materialTitle(subject));
- body.innerHTML='<p class="fine">登録教材の残り見積時間から必要ペースを算出。既存予定・睡眠・日曜保護・学習なしの日を守り、空き時間に次の7日間だけ追加します。現在のFAR自動計画は置き換えません。</p><div class="material-ai-step"><label>開始日<input data-start type="date" min="'+today()+'" value="'+shift(today(),1)+'"></label><label>受験日・学習期限<input data-deadline type="date" value="'+esc(materialPlanDate(subject))+'"></label><label>追加で使える週間学習時間（時間）<input data-hours type="number" min=".25" max="100" step=".25" value="3"></label><label><input data-calibrate type="checkbox"> 同種別の完了教材3件以上の実績から見積を補正</label><button data-preview type="button">学習計画を試算</button></div><div data-result aria-live="polite"></div>';
+ body.innerHTML='<p class="fine">登録教材の残り見積時間から必要ペースを算出。既存予定・睡眠・日曜保護・学習なしの日を守り、空き時間に次の7日間だけ追加します。現在のFAR自動計画は置き換えません。FARはAI追加教材のみを追加計画の対象にします。</p><div class="material-ai-step"><label>開始日<input data-start type="date" min="'+today()+'" value="'+shift(today(),1)+'"></label><label>受験日・学習期限<input data-deadline type="date" value="'+esc(materialPlanDate(subject))+'"></label><label>追加で使える週間学習時間（時間）<input data-hours type="number" min=".25" max="100" step=".25" value="3"></label><label><input data-calibrate type="checkbox"> 同種別の完了教材3件以上の実績から見積を補正</label><button data-preview type="button">学習計画を試算</button></div><div data-result aria-live="polite"></div>';
  const q=s=>body.querySelector(s),result=q('[data-result]');
  const read=()=>buildMaterialPlan(subject,q('[data-start]').value,q('[data-deadline]').value,+q('[data-hours]').value,q('[data-calibrate]').checked);
  for(const el of body.querySelectorAll('input'))el.onchange=()=>result.replaceChildren();
