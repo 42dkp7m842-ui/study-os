@@ -1,10 +1,11 @@
 :root[data-theme=light]{
-  --canvas:#E4E5E6;--panel:#F7F7F7;--inset:#ECEDEE;--text:#252729;--sub:#555A5E;--edge:#C0C3C5;
-  --accent:#34383B;--link:#34383B;--active-bg:#D4D7D9;--active-text:#252729;--track:#D5D7D9;
-  --chart:#777D82;--chart-end:#34383B;--button-ink:#FFFFFF;--hero-shade:#E4E5E6;
-  --schedule-bg:#F0F1F2;--schedule-stroke:#C0C3C5;--schedule-ink:#252729;--schedule-time:#34383B;--schedule-sub:#555A5E;
-  --control:#F7F7F7;--control-edge:#93989C;--control-ink:#252729;
-  --executive-hero-left:#E4E5E6F5;--executive-hero-mid:#E4E5E6AD;--executive-hero-top:#E4E5E666;
+  --canvas:#C5C8CA;--panel:#DADCDD;--inset:#CFD2D4;--text:#252729;--sub:#4B5054;--edge:#A6AAAD;
+  --accent:#34383B;--link:#34383B;--active-bg:#B9BDC0;--active-text:#252729;--track:#B5B9BC;
+  --chart:#73797E;--chart-end:#34383B;--button-ink:#FFFFFF;--hero-shade:#C5C8CA;
+  --schedule-bg:#D3D6D8;--schedule-stroke:#A6AAAD;--schedule-ink:#252729;--schedule-time:#34383B;--schedule-sub:#4B5054;
+  --control:#DADCDD;--control-edge:#83898D;--control-ink:#252729;
+  --executive-hero-left:#C5C8CAF5;--executive-hero-mid:#C5C8CAAD;--executive-hero-top:#C5C8CA66;
+  --shadow:0 2px 8px #25292A0C;
 }
 /* Charcoal executive palette; green is reserved for action and positive status. */
 :root[data-theme=dark]{
@@ -78,7 +79,7 @@ body[data-view=night] #embedded-user-guide{order:2}
 :root[data-theme] header .career-launch-icon,:root[data-theme] header .career-launch-copy small{color:#BBD8C2}
 :root[data-theme] body[data-view=today] .mc-switch button:first-child,:root[data-theme] body[data-view=board] .mc-switch button:last-child{background:#ADCDB6;color:#15291D}
 :root[data-theme=dark] body:not([data-view=today]) .summit-hero{background-image:linear-gradient(90deg,#1C1E1F,#1C1E1FDD 28%,#1C1E1F22 80%),linear-gradient(0deg,#1C1E1F,transparent 56%),url('./summit.jpg')}
-:root[data-theme=light] body:not([data-view=today]) .summit-hero{background-image:linear-gradient(90deg,#E4E5E6,#E4E5E6DD 28%,#E4E5E622 80%),linear-gradient(0deg,#E4E5E6,transparent 56%),url('./summit.jpg')}
+:root[data-theme=light] body:not([data-view=today]) .summit-hero{background-image:linear-gradient(90deg,#C5C8CA,#C5C8CADD 28%,#C5C8CA22 80%),linear-gradient(0deg,#C5C8CA,transparent 56%),url('./summit.jpg')}
 :root[data-theme=dark] .tag:not(.success):not(.warning):not(.danger){background:#3A4140;color:#E1E9E3}
 :root[data-theme=dark] .slot.reserve{background:var(--inset)}
 :root[data-theme=dark] .slot.reserve small{color:var(--sub)}
@@ -95,3 +96,20 @@ body[data-view=night] #embedded-user-guide{order:2}
 :root[data-theme=light] .tag:not(.success):not(.warning):not(.danger){background:#E0E2E4;color:#34383B}
 :root[data-theme=light] .slot:not(.done):not(.conflict):not(.emergency){border-color:#777D82}
 :root[data-theme=light] input[type=checkbox]{accent-color:var(--accent)}
+
+/* v56: low-glare neutral surfaces and a compact recovery row. */
+:root[data-theme=light] body{background:var(--canvas)}
+:root[data-theme=light] .card,:root[data-theme=light] nav.tabs{border-color:var(--edge)}
+:root[data-theme=light] input:not([type=checkbox]),:root[data-theme=light] select,:root[data-theme=light] textarea{background:var(--control);color:var(--control-ink);border-color:var(--control-edge)}
+:root[data-theme=light] .metric,:root[data-theme=light] .daily-ops-number{background:var(--inset)}
+:root[data-theme=light] .tag:not(.success):not(.warning):not(.danger){background:#CFD2D4}
+:root[data-theme=light] .timetable-entry[data-status="実施済"]{--surface:#C9D6CB;--stroke:#8FA797}
+:root[data-theme=light] .timetable-entry[data-status="一部実施"]{--surface:#CDD7E1;--stroke:#8FA5BA}
+:root[data-theme=light] .timetable-entry[data-status="未実施"]{--surface:#E1D5C4;--stroke:#B59D80}
+:root[data-theme=light] .notice.good,:root[data-theme=light] .success{background:#CBD8CE}
+:root[data-theme=light] .notice:not(.good),:root[data-theme=light] .warning{background:#E0D4C2}
+:root[data-theme=light] .daily-ops-heading .daily-ops-number{background:var(--accent)}
+.auto-rest-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;margin:6px 0;padding:8px 11px;border:1px dashed var(--edge);border-radius:7px;background:var(--inset);color:var(--sub);font-size:12px}
+.auto-rest-row b{font-variant-numeric:tabular-nums;font-weight:650;color:var(--text)}
+.auto-rest-row small{font-size:11px;color:var(--sub)}
+.rest-policy-note{margin:6px 0 10px}

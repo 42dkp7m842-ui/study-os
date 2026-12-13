@@ -77,13 +77,13 @@ function tomorrowPrep(){
  <button class="secondary" onclick="selected='${date}';go('day')">明日の時間割を開く</button></section>`;
 }
 function nightRows(date,items,lessons){
- const rows=items.map((item,i)=>({start:item.start,end:item.end,title:item.name,action:`editItem('${date}',${i})`,lessons:[]}));
+ const rows=items.map((item,i)=>({start:item.start,end:item.end,title:item.name,autoRest:item.autoRest?item:null,action:`editItem('${date}',${i})`,lessons:[]}));
  for(const slot of lessons){
    const index=items.findIndex(e=>studyCategory(e.category)&&e.start<=slot.start&&slot.end<=e.end);
    if(index>=0)rows[index].lessons.push(slot);
    else rows.push({start:slot.start,end:slot.end,title:slot.title,action:`editRecovery('${date}','${slot.start}','${slot.end}','${slot.subject}')`,lessons:[]});
  }
- return rows.sort((a,b)=>a.start.localeCompare(b.start)).map(r=>`<button class="agenda-row secondary" onclick="${esc(r.action)}"><b>${esc(r.start)}–${esc(r.end)}</b>　${esc(r.title)}${r.lessons.map(s=>`<small>${esc(s.start)}　${esc(s.title)}</small>`).join('')}</button>`).join('');
+ return rows.sort((a,b)=>a.start.localeCompare(b.start)).map(r=>r.autoRest?autoRestRow(r.autoRest):`<button class="agenda-row secondary" onclick="${esc(r.action)}"><b>${esc(r.start)}–${esc(r.end)}</b>　${esc(r.title)}${r.lessons.map(s=>`<small>${esc(s.start)}　${esc(s.title)}</small>`).join('')}</button>`).join('');
 }
 function nightPlanKey(date,items,lessons){
  return JSON.stringify([typeOf(date),items.map(e=>[e.id,e.start,e.end,e.name,e.category,e.memo,e.fixed]),lessons.map(s=>[s.start,s.end,s.title])]);
@@ -186,7 +186,7 @@ function applyTheme(){
   const choice=state.settings.theme;
   const theme=['light','dark'].includes(choice)?choice:systemTheme?.matches?'dark':'light';
   document.documentElement.dataset.theme=theme;
-  document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#0C2118':'#F5F3ED';
+  document.querySelector('meta[name="theme-color"]').content='#25292A';
 }
 function setTheme(value){
   if(themeOptions.some(([key])=>key===value))mutate(()=>state.settings.theme=value);

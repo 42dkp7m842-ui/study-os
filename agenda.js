@@ -99,6 +99,55 @@ function baseDay(date){
   }
   return list;
 }
+
+const automaticRestStart='2026-12-15';
+function plannedRestRanges(flexible, protectedStudy, blocked) {
+  // 0: non-study, 1: flexible study, 2: protected study.
+  const minute=new Uint8Array(1440);
+  const paint=(ranges,value)=>{for(const [a,b] of ranges)if(Number.isFinite(a)&&Number.isFinite(b))minute.fill(value,Math.max(0,Math.min(1440,a)),Math.max(0,Math.min(1440,b)));};
+  paint(flexible,1);paint(protectedStudy,2);paint(blocked,0);
+  let streak=0,cycles=0,gap=1440;
+  const rests=[];
+  for(let t=0;t<1440;){
+    if(!minute[t]){gap++;t++;continue;}
+    if(gap>=15){streak=0;cycles=0;}
+    else if(gap>=10){if(streak>=50)cycles++;streak=0;}
+    if(minute[t]===1&&streak>=50){
+      const goal=cycles>=1?15:10,need=Math.max(0,goal-gap);
+      let flexEnd=t,studyEnd=t;
+      while(flexEnd<1440&&minute[flexEnd]===1)flexEnd++;
+      while(studyEnd<1440&&minute[studyEnd])studyEnd++;
+      // A short tail may finish naturally instead of forcing a break.
+      if(need>0&&flexEnd-t>=need&&studyEnd-t-need>=5){
+        rests.push([t,t+need]);t+=need;gap=0;streak=0;
+        cycles=goal===15?0:cycles+1;continue;
+      }
+    }
+    gap=0;streak++;t++;
+  }
+  return rests;
+}
+function scheduleAutomaticRests(date,items){
+  // Fixed rollout date preserves previously recorded plan keys across day changes.
+  if(date<automaticRestStart||typeOf(date)==='off')return items;
+  const span=e=>[mins(e.start),mins(e.end)];
+  const cognitive=e=>studyCategory(e.category)||accountingSubjects.includes(e.category);
+  const protectedStudy=items.filter(e=>cognitive(e)&&(!studyCategory(e.category)||e.custom||e.manual||e.legacy||e.actual||e.status&&e.status!=='予定'||state.agendaEdits?.[e.id])).map(span);
+  const flexible=items.filter(e=>studyCategory(e.category)&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')&&!state.agendaEdits?.[e.id]).map(span);
+  const potential=[...(state.days[date]?.availableTimes||[]),...releasedTimes(date)].map(span);
+  if(dow(date)===0&&!state.settings.sundayProtected)potential.push([480,660]);
+  const blocked=items.filter(e=>!cognitive(e)).map(span);
+  const generated=plannedRestRanges([...flexible,...potential],protectedStudy,blocked).map(([a,b])=>({
+    id:date+'/auto-rest/'+hh(a),date,origin:date,start:hh(a),end:hh(b),
+    name:'休憩',category:'休憩',fixed:true,autoRest:true,
+    restPotential:!items.some(e=>studyCategory(e.category)&&e.category!=='学習予備'&&mins(e.start)<b&&mins(e.end)>a)
+  }));
+  return [...items,...generated].sort((a,b)=>a.start.localeCompare(b.start));
+}
+function autoRestRow(item){
+  return '<div class="auto-rest-row"><span><b>'+esc(item.start)+'–'+esc(item.end)+'</b>　休憩'+(item.restPotential?'（予備枠）':'')+'</span><small>'+ (mins(item.end)-mins(item.start))+'分 · スマホを見ずに離席・水分補給</small></div>';
+}
+
 function storedDayItems(date){
   const edits=state.agendaEdits||{};
   const events=state.events.filter(e=>e.date===date).map(e=>({...e,id:'event/'+e.id,category:e.category||'その他',fixed:true,manual:true}));
@@ -116,7 +165,7 @@ function storedDayItems(date){
     }
     return e;
   })).filter(e=>date<accountingStart||e.category!=='国徴').sort((a,b)=>a.start.localeCompare(b.start));
-  return Nightly.schedule(date,items);
+  return scheduleAutomaticRests(date,Nightly.schedule(date,items));
 }
 function dayItems(date){
   const items=storedDayItems(date);
@@ -187,7 +236,7 @@ function standard(date){
   agendaWrite(()=>{for(const [id,e] of Object.entries(state.agendaEdits))if(e.date===date||e.origin===date)delete state.agendaEdits[id];});render();
 }
 function conflictsFor(item){
-  return dayItems(item.date).filter(other=>other.id!==item.id&&other.start<item.end&&other.end>item.start&&
+  return dayItems(item.date).filter(other=>!other.autoRest&&other.id!==item.id&&other.start<item.end&&other.end>item.start&&
     (!studyCategory(other.category)||studyCategory(item.category)||other.custom||other.legacy));
 }
 function restoreItem(id){
@@ -223,7 +272,7 @@ function dayEditor(date){
   for(const [i,e] of items.entries())for(const other of items.slice(i+1)){
     if(e.end>other.start&&e.start<other.end&&(!studyCategory(e.category)||e.custom)&&(!studyCategory(other.category)||other.custom))warnings.push(esc(e.name)+'・'+esc(other.name)+' '+other.start+'〜'+(other.end<e.end?other.end:e.end));
   }
-  const rows=items.map((e,i)=>'<button type="button" class="agenda-row secondary" data-category="'+esc(e.category)+'" onclick="editItem(\''+date+'\','+i+')"><b>'+esc(e.start)+'–'+esc(e.end)+'</b> '+esc(e.name)+'<small>'+esc(e.category)+' · '+(e.deleted?'解除':e.fixed?'固定':'固定解除')+' · ' +esc(e.status||'予定')+'</small></button>').join('');
+  const rows=items.map((e,i)=>e.autoRest?autoRestRow(e):'<button type="button" class="agenda-row secondary" data-category="'+esc(e.category)+'" onclick="editItem(\''+date+'\','+i+')"><b>'+esc(e.start)+'–'+esc(e.end)+'</b> '+esc(e.name)+'<small>'+esc(e.category)+' · '+(e.deleted?'解除':e.fixed?'固定':'固定解除')+' · ' +esc(e.status||'予定')+'</small></button>').join('');
   return '<section class="card"><details><summary>'+date+'（'+names[dow(date)]+'）の予定編集・空き時間</summary>'+rows+'<p class="fine">空き '+parts.map(([a,b])=>hh(a)+'–'+hh(b)).join('、')+'</p><p>翌朝までの睡眠 '+fmt(sleep)+'</p>'+(sleep<420?'<p class="notice">7時間に不足します。就寝を'+fmt(420-sleep)+'早めるか、翌朝の起床を遅らせ、重なる運動・入浴の時間を編集してください。</p>':'')+warnings.map(w=>'<p class="notice">重複 '+w+'。予定をタップして調整してください。</p>').join('')+'<div class="actions"><button onclick="editItem(\''+date+'\')">予定を追加</button><button class="secondary" onclick="standard(\''+date+'\')">標準に戻す</button>'+(state.agendaUndo!=null?'<button class="secondary" onclick="agendaUndo()">直前の編集を取消</button>':'')+'</div>'+exceptions.map((e,i)=>'<p>'+esc(e.name)+' · '+(e.deleted?'今回解除':'振替先 '+e.date)+' <button onclick="restoreException(\''+date+'\','+i+')">復元</button></p>') .join('')+'</details></section>';
 }
 function restoreException(date,i){
@@ -233,6 +282,7 @@ function restoreException(date,i){
 function editItem(date,i,generated){
   const e=generated||(i==null?{id:'manual/'+uid(),origin:date,date,name:'',category:'その他',start:'18:00',end:'19:00',fixed:true,manual:true}:dayItems(date)[i]);
   if(!e)return;
+  if(e.autoRest)return alert('自動休憩は前後の予定を編集すると再計算されます。');
   if(e.nightly)return Nightly.open(date);
   if(e.board)return Board.open(date);
   if(e.missed){
@@ -322,6 +372,7 @@ function studyProgress(date,row,taskId,choice){
   return {planned,actual,status};
 }
 function timetableEntry(date,row,item){
+  if(item?.autoRest)return autoRestRow(item);
   if(item?.nightly)return `<div class="timetable-entry"><button class="secondary agenda-row" onclick="Nightly.open('${date}')">${row.start}–${row.end}　寝る前の振り返り ${state.dayNotes?.[date]?.dailyReport?'✓':''}</button></div>`;
   if(item?.board)return `<div class="timetable-entry"><button class="secondary agenda-row" onclick="Board.open('${date}')">${row.start}–${row.end}　${esc(item.name)}</button></div>`;
   const lesson=row.subject!==undefined;
@@ -411,7 +462,7 @@ function timetable(date,slots){
     const html=row.category?timetableEntry(date,row,items[row.index]):`<p class="fine timetable-gap" ondragover="event.preventDefault()" ondrop="dropAgenda(event,'${date}','${row.start}')">${row.start}–${row.end} 空き時間</p>`;
     (html.includes('data-status="実施済"')?done:active).push(html);
   }
-  return recoveryNotice(date)+active.join('')+(done.length?'<details><summary>完了済み '+done.length+'件</summary>'+done.join('')+'</details>':'');
+  return recoveryNotice(date)+(items.some(e=>e.autoRest)?'<p class="fine rest-policy-note">休憩は集中時間に応じて自動確保。学習時間には含めません。</p>':'')+active.join('')+(done.length?'<details><summary>完了済み '+done.length+'件</summary>'+done.join('')+'</details>':'');
 }
 function editRecovery(date,start,end,subject){
   editItem(date,null,{id:[date,'recovery',start,end,subject].join('/'),date,origin:date,start,end,name:subject,category:subject,fixed:true,recovery:{date,start,end}});
