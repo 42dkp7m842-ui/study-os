@@ -392,7 +392,7 @@ function timetableEntry(date,row,item){
     ? `editItem('${date}',${row.index})`
     : `editRecovery('${date}','${row.start}','${row.end}','${row.subject}')`;
   return `<div class="timetable-entry" data-status="${esc(status)}">
-    <button data-edit="${esc(edit)}" data-study="${study?'1':'0'}" draggable="${row.index>=0&&!lesson&&!item?.missed}" ondragstart="event.dataTransfer.setData('application/x-agenda',JSON.stringify(['${date}',${row.index}]))" oncontextmenu="event.preventDefault();this.click()" class="agenda-row secondary" data-category="${esc(row.category)}" onclick="openExecutiveDetail(this)">
+    <button data-index="${row.index}" data-study="${study?'1':'0'}" draggable="${row.index>=0&&!lesson&&!item?.missed}" ondragstart="event.dataTransfer.setData('application/x-agenda',JSON.stringify(['${date}',${row.index}]))" oncontextmenu="event.preventDefault();this.click()" class="agenda-row secondary" data-category="${esc(row.category)}" onclick="openExecutiveDetail(this)">
       <b class="entry-time">${row.start}<small>${row.end}</small></b><span class="exec-entry-body"><span class="entry-title">${esc(row.name)}</span><small>${mins(row.end)-mins(row.start)}分 · ${esc(row.category)}${detail}</small></span>
     </button>
     <div class="exec-status-control"><span aria-hidden="true">${marks[status]||"○"}</span><select class="quick-status" aria-label="${esc(row.name)}の実施状況" data-date="${date}" data-item="${separate?'':esc(item.id)}" data-key="${esc(key)}" data-start="${row.start}" data-end="${row.end}" data-task="${esc(taskId)}" data-subject="${esc(row.category)}" data-title="${esc(row.name)}" onchange="saveTimetableStatus(this)">${options}</select></div>
@@ -497,8 +497,9 @@ function openExecutiveDetail(button){
    add(label,()=>saveTimetableStatus({dataset:data,value}));
  }
  add('予定を編集',()=>{
-   // Dispatch the original edit action via a temporary button; no evaluated user text.
-   const el=document.createElement('button');el.setAttribute('onclick',button.dataset.edit);el.click();
+   const index=Number(button.dataset.index);
+   if(Number.isInteger(index)&&index>=0)editItem(data.date,index);
+   else editRecovery(data.date,data.start,data.end,data.subject);
  });
  if(study)add('振替を確認',()=>{selected=data.date;go('day');showRecovery(data.start,data.end)});
  add('閉じる',()=>{});

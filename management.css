@@ -208,3 +208,5 @@ body:not([data-view=board]):not([data-view=night]){display:flex;flex-direction:c
 body:not([data-view=board]):not([data-view=night]) main{order:1;width:100%;margin-inline:auto}
 body:not([data-view=board]):not([data-view=night]) #embedded-user-guide{order:2}
 @media(max-width:420px){.exec-metrics>div+div{padding-left:6px}.exec-sheet{margin:auto auto 0;border-radius:14px 14px 0 0;max-width:100%;max-height:85dvh}.exec-first .next-action{padding:14px}.exec-timeline .auto-rest-row small{max-width:45%;text-align:right}}
+
+.exec-day-type{margin:0;min-width:96px;max-width:42%;font-weight:400}.exec-day-type select{padding:6px;min-height:40px;font-size:13px}.exec-week-mini{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:12px;font-size:12px}.exec-week-mini strong{font-variant-numeric:tabular-nums}.exec-first .next-action .exec-manual-link{color:var(--button-ink);background:transparent;border:1px solid currentColor;margin-top:8px;min-height:44px}.exec-first .next-action .timer{color:inherit}.exec-first .next-action .exec-manual-link:focus-visible{outline-color:var(--button-ink)}
