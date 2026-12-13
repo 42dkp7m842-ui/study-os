@@ -99,12 +99,14 @@ const Board=(()=>{
    const content=entry?['今週の振り返り',entry.reflection||'未記入','目標に対する現在地',entry.position,entry.comment,'来週の予定',entry.plan||'未記入'].filter(Boolean).join('\n'):item.snapshot||item.approvals?.at(-1)?.report||[item.minutes,item.plan,item.goal].filter(Boolean).join('\n');
    return '<details><summary>'+k+' の週'+(entry?' · 週報':' · 既存記録')+'</summary><pre>'+esc(content||'週間設定・計画あり')+'</pre><button class="secondary" onclick="Board.open(\''+k+'\')">この週を開く</button></details>';
   }).join('');
-  return `<section class="mc-cover"><h2>週報</h2><p>${w} 〜 ${shift(w,6)}　／　土曜 ${time}–${hh(mins(time)+60)}</p></section>
+  return `<section class="mc-cover report-cover"><div class="report-eyebrow"><small>MANAGEMENT &amp; CO.</small><small>WEEKLY / 60 MIN</small></div><h2>週報<span>Weekly Review</span></h2><div class="report-meta"><span>${w} 〜 ${shift(w,6)}</span><span>土曜 ${time}–${hh(mins(time)+60)}</span></div></section>
   <form class="card weekly-form" onsubmit="event.preventDefault();Board.submit(this,'weekly')">
   ${week(shift(w,-7)).plan?'<p><small>前週に決めた今週の予定</small><br>'+esc(week(shift(w,-7)).plan)+'</p>':''}
+  <small class="report-step">01 / REFLECTION</small>
   ${managementField('reflection','今週はどうだったか',saved?.reflection??r.minutes,'memo')}
-  <h3>目標に対する現在地</h3><pre>${esc(progress)}</pre>
+  <small class="report-step">02 / PERFORMANCE</small><h3>目標に対する現在地</h3><pre>${esc(progress)}</pre>
   ${managementField('comment','進み具合について一言（任意）',saved?.comment,'memo')}
+  <small class="report-step">03 / NEXT WEEK</small>
   ${managementField('plan','来週の予定',r.plan,'memo')}
   <button>週報を保存</button>${saved?'<small role="status">保存済み · '+esc(saved.date)+'</small>':''}</form>
   <details class="card"><summary>過去の週報・週の切り替え</summary>

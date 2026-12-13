@@ -244,7 +244,7 @@ function milestoneTimeline(rows,compact=false){
  const done=all.filter(r=>r.status==="達成").length,percent=all.length?Math.round(100*done/all.length):0;
  let shown=sorted;
  if(compact){const i=sorted.findIndex(r=>r.id===current?.id);shown=i<0?sorted.slice(0,5):sorted.slice(Math.max(0,i-1),Math.max(0,i-1)+5)}
- return '<section class="panel milestone-panel"><p class="kicker">CAREER JOURNEY</p><h2>現在地と次の到達地点</h2><div class="journey-current"><small>YOU ARE HERE · 現在地</small><h3>'+esc(phase(profile().phase))+'</h3><p>'+esc(current?.title||(all.length&&done===all.length?"全目標達成":"進行中の目標を設定してください"))+'</p><small>次の目標：'+esc(nextStep?.title||"未設定")+'</small></div><div class="journey-progress"><span>達成済み '+done+' / '+all.length+' 件</span><b>'+percent+'%</b></div><progress value="'+done+'" max="'+Math.max(1,all.length)+'"></progress><ol class="journey-list">'+shown.map(r=>{const isNow=r.id===current?.id,completed=r.status==="達成",blocked=blockedGroup(r),days=careerDays(r.plan), overdue=!completed&&days!==null&&days<0;const tag=completed?"達成済み":isNow?"現在の重点":r.status==="延期"?"延期":blocked?"前提条件待ち":r.id===nextStep?.id?"次の目標":r.status==="進行中"?"進行中":"予定";return '<li class="'+(completed?"journey-done":isNow?"journey-now":"journey-future")+'"><span class="journey-dot" aria-hidden="true">'+(completed?"✓":isNow?"●":"")+'</span><div class="journey-entry"><div class="journey-meta"><span>'+esc(r.dates.length>1?"予定日相違："+r.dates.join(" / "):r.plan||"日付未設定")+'</span><span>'+esc(tag)+'</span></div><h3>'+esc(r.title)+'</h3><small>'+esc([ageAt(r.plan),completed?(r.actual?"達成日 "+r.actual:"達成日未登録"):r.dates.length>1?"期限要確認":days===null?"":overdue?"期限超過 "+(-days)+"日":"あと "+days+"日",blocked&&!completed?"前提条件未達":"",overdue&&isNow?"期限超過":"",r.phase?phase(r.phase):""].filter(Boolean).join(" · "))+'</small>'+(r.members.length>1?'<p class="sub">元の記録 '+r.members.length+'件を統合表示</p>':"")+milestoneDetail(r,compact)+'</div></li>'}).join("")+'</ol>'+(!shown.length?"<p>マイルストーンを登録してください。</p>":"")+(compact?link("#road","全ロードマップを見る"):'<div class="actions">'+button("new","＋ 目標追加",'data-kind="road"')+button("resetGroups","手動統合を解除")+'</div>')+'<small>現在の重点は達成状況・依存関係から抽出。同じ目標は1件として集計。元の記録は保持し、日程や状態に相違があれば詳細で確認できます。税法合格は大学院より前の順序で表示（実日付は変更しません）。</small></section>';
+ return '<section class="panel milestone-panel"><p class="kicker">CAREER JOURNEY</p><h2>キャリアロードマップ</h2><div class="journey-current"><small>YOU ARE HERE · 現在地</small><h3>'+esc(phase(profile().phase))+'</h3><p>'+esc(current?.title||(all.length&&done===all.length?"全目標達成":"進行中の目標を設定してください"))+'</p><small>次の目標：'+esc(nextStep?.title||"未設定")+'</small></div><div class="journey-progress"><span>達成済み '+done+' / '+all.length+' 件</span><b>'+percent+'%</b></div><progress value="'+done+'" max="'+Math.max(1,all.length)+'"></progress><ol class="journey-list">'+shown.map(r=>{const isNow=r.id===current?.id,completed=r.status==="達成",blocked=blockedGroup(r),days=careerDays(r.plan), overdue=!completed&&days!==null&&days<0;const tag=completed?"達成済み":isNow?"現在の重点":r.status==="延期"?"延期":blocked?"前提条件待ち":r.id===nextStep?.id?"次の目標":r.status==="進行中"?"進行中":"予定";return '<li class="'+(completed?"journey-done":isNow?"journey-now":"journey-future")+'"><span class="journey-dot" aria-hidden="true">'+(completed?"✓":isNow?"●":"")+'</span><div class="journey-entry"><div class="journey-meta"><span>'+esc(r.dates.length>1?"予定日相違："+r.dates.join(" / "):r.plan||"日付未設定")+'</span><span>'+esc(tag)+'</span></div><h3>'+esc(r.title)+'</h3><small>'+esc([ageAt(r.plan),completed?(r.actual?"達成日 "+r.actual:"達成日未登録"):r.dates.length>1?"期限要確認":days===null?"":overdue?"期限超過 "+(-days)+"日":"あと "+days+"日",blocked&&!completed?"前提条件未達":"",overdue&&isNow?"期限超過":"",r.phase?phase(r.phase):""].filter(Boolean).join(" · "))+'</small>'+(r.members.length>1?'<p class="sub">元の記録 '+r.members.length+'件を統合表示</p>':"")+milestoneDetail(r,compact)+'</div></li>'}).join("")+'</ol>'+(!shown.length?"<p>マイルストーンを登録してください。</p>":"")+(compact?link("#road","全ロードマップを見る"):'<div class="actions">'+button("new","＋ 目標追加",'data-kind="road"')+button("resetGroups","手動統合を解除")+'</div>')+'<small>現在の重点は達成状況・依存関係から抽出。同じ目標は1件として集計。元の記録は保持し、日程や状態に相違があれば詳細で確認できます。税法合格は大学院より前の順序で表示（実日付は変更しません）。</small></section>';
 }
 function disclosure(title,html){return '<details class="panel quiet-detail"><summary>'+esc(title)+'</summary>'+html+'</details>'}
 function home() {
@@ -262,12 +262,18 @@ function home() {
  if(!t.tax&&!t.pass||!t.limit||!t.expected&&!t.result||t.results.length>1||t.expected&&t.limit&&t.expected>=t.limit&&!taxReady||t.passed&&!taxReady)risks.push("税法合格と大学院の順序・日付を確認");
  const launch=careerDays(p.launch),age=ageAt(today);
  const detail=dl([["年齢",age],["職位",p.title],["現在年収",p.salary!=null?p.salary+"万円":null],["次の目標年収",p.nextSalary],["重要課題",p.issue],["独立目標日",p.launch],["独立まで",launch===null?null:launch+"日"],["今月の優先事項",p.priority],["長期目標",p.mission]])+link("#settings","プロフィール・設定")+ " "+link(money,"Money Plan Lab ↗");
+ const complete=all.filter(r=>r.status==="達成").length,percent=all.length?Math.round(100*complete/all.length):null;
+ const launchText=launch===null?"未設定":launch<0?"期限超過 "+(-launch)+"日":launch===0?"本日":launch+"日";
+ const editFocus=p.id?button("edit","重点目標を編集",'data-kind="profile" data-id="'+esc(p.id)+'"'):link("#settings","初期設定");
  return (!data.profile.length?'<p class="alert">初期データを取り込むと計画が表示されます。 '+link("#settings","初期設定")+'</p>':"")+
- '<section class="hero focus-hero"><small>ONE PRIORITY · 今の最優先</small><h2>'+esc(focus)+'</h2><div class="focus-hero-meta"><span>'+esc(phase(p.phase))+'</span><strong>'+esc(dueText)+'</strong></div><p><small>今週の具体的な一手</small><br>'+esc(p.focusAction||"Study OSで今日の必須学習を実行する")+'</p><a class="btn focus-primary" href="'+esc(study)+'">今日の行動を始める ↗</a></section>'+
- '<section class="panel focus-status"><p class="kicker">REALITY CHECK</p><h2>実現可能性</h2><p>'+esc(risks.length?risks[0]:"学習実績と残り時間を確認して、計画を修正する。")+'</p>'+ (risks.length>1?'<details><summary>他の確認事項 '+(risks.length-1)+'件</summary>'+risks.slice(1).map(x=>'<p>'+esc(x)+'</p>').join("")+'</details>':"")+'<div class="actions">'+link(study+"?view=strategy","学習ペース・不足時間を確認")+ (risks.some(x=>x.includes("税法")||x.includes("相違"))?link("#road","日程・記録を修正"):"")+'</div><small>合格確率ではなく、Study OSの記録と時間予算を使用。CAREER OSから学習実績を直接取得しません。</small></section>'+
- '<section class="panel focus-position"><p class="kicker">YOU ARE HERE</p><h2>'+esc(current?.title||"現在地を設定")+'</h2><p class="sub">'+esc(current?.plan&&!current.conflict?current.plan:"日程を確認")+'</p><p><small>次の到達地点</small><br><b>'+esc(future?.title||"未設定")+'</b></p>'+link("#road","ロードマップを開く")+'</section>'+
+ '<section class="hero focus-hero"><small>STRATEGIC PRIORITY / 最優先目標</small><h2>'+esc(focus)+'</h2><div class="focus-hero-meta"><span>'+esc(phase(p.phase))+'</span><strong>'+esc(dueText)+'</strong></div><div class="career-next"><small>NEXT ACTION / 次の一手</small><p>'+esc(p.focusAction||"MANAGEMENT & CO.で今日の必須学習を実行する")+'</p></div><a class="btn focus-primary" href="'+esc(study)+'">今日の行動を始める <span aria-hidden="true">↗</span></a><div class="focus-edit">'+editFocus+'</div></section>'+
+ '<section class="panel career-overview"><div class="bar"><div><p class="kicker">CAREER POSITION</p><h2>キャリアの現在地</h2></div><small>'+esc(age||"年齢未設定")+'</small></div><div class="career-kpis">'+[['目標達成',complete+' / '+all.length+'件'],['現在年収',p.salary==null||p.salary===""?"—":fmt(p.salary)+'万円'],['独立まで',launchText]].map(([label,value])=>'<div><small>'+label+'</small><strong>'+esc(value)+'</strong></div>').join("")+'</div><progress aria-label="マイルストーン達成率" value="'+complete+'" max="'+Math.max(1,all.length)+'"></progress><div class="bar career-progress-label"><small>登録マイルストーン達成率</small><b>'+ (percent===null?"—":percent+"%") +'</b></div><div class="career-position-line"><div><small>現在の目標</small><b>'+esc(current?.title||"現在地を設定")+'</b><small>'+esc(current?.plan&&!current.conflict?current.plan:"日程を確認")+'</small></div><div><small>次の到達地点</small><b>'+esc(future?.title||"未設定")+'</b></div></div><a class="btn career-wide" href="#road">ロードマップを見る <span aria-hidden="true">›</span></a></section>'+
+ '<section class="panel career-check"><p class="kicker">REALITY CHECK / 計画の実現可能性</p><h2>'+esc(risks.length?"要確認事項":"学習ペースを確認")+'</h2><p>'+esc(risks[0]||"学習実績と残り時間を確認して計画を見直す")+'</p>'+(risks.length>1?'<details><summary>他の確認事項 '+(risks.length-1)+'件</summary>'+risks.slice(1).map(x=>'<p>'+esc(x)+'</p>').join("")+'</details>':"")+'<div class="actions">'+link(study+"?view=strategy","学習ペース・不足時間を確認")+(risks.some(x=>x.includes("税法")||x.includes("相違"))?link("#road","日程・記録を修正"):"")+'</div><small>学習実績はMANAGEMENT & CO.で確認します。合格確率は推定しません。</small></section>'+
+ '<section class="panel career-steps"><p class="kicker">OPERATING GUIDE</p><h2>キャリア管理の運用手順</h2>'+[['road','現在地・目標期限を確認'],['qual','資格の進捗を更新'],['skills','経験・専門性を記録'],['monthly','月次で計画を振り返る'],['review','四半期の戦略を見直す']].map(([id,label],i)=>'<a href="#'+id+'"><span class="career-step-num">'+(i+1)+'</span><span>'+label+'</span><span aria-hidden="true">›</span></a>').join("")+'</section>'+
  disclosure("90日目標・達成条件・レビュー",careerFocus(p))+
- disclosure("資格・キャリア・資金の詳細",detail+link("#qual","資格一覧")+" "+link("#decision","意思決定"));
+ disclosure("資格・キャリア・資金の詳細",detail+link("#qual","資格一覧")+" "+link("#decision","意思決定"))+
+ disclosure("目標までの残り日数",careerCountdown(p));
+
 }
 const display = (t, v) =>
   t === "phase"
@@ -277,7 +283,7 @@ const display = (t, v) =>
       : v;
 function collection(k, rows = data[k]) {
   return (
-    '<section><div class="bar"><h2>' +
+    '<section class="career-collection"><div class="bar collection-head"><h2>' +
     esc(titles[k]) +
     "</h2>" +
     button("new", "＋ 追加", 'data-kind="' + k + '"') +
@@ -315,11 +321,11 @@ function collection(k, rows = data[k]) {
                         Boolean,
                       );
         return (
-          '<details class="record"><summary>' +
+          '<details class="record"><summary><span class="record-main"><b>' +
           esc(r.title) +
-          " <small>" +
+          "</b><small>" +
           esc(sub.filter(Boolean).join(" · ")) +
-          "</small></summary>" +
+          '</small></span><span class="record-arrow" aria-hidden="true">›</span></summary>' +
           dl(
             forms[k]
               .filter(([f]) => f !== "title" && r[f] !== "" && r[f] != null)
@@ -519,21 +525,15 @@ function screen(r) {
     case "road":
       return roadmap();
     case "more":
-      return (
-        '<div class="grid">' +
-        [
-          ["qual", "資格・登録要件"],
-          ["decision", "キャリア選択の比較"],
-          ["income", "年収・所得の見通し"],
-          ["prep", "独立準備・事業モデル"],
-          ["review", "四半期レビュー"],
-          ["monthly", "月次レビュー"],
-          ["settings", "設定・バックアップ"],
-        ]
-          .map(([a, b]) => panel(b, link("#" + a, titlesEn[a])))
-          .join("") +
-        "</div>"
-      );
+      return '<section class="panel career-menu"><p class="kicker">MANAGEMENT TOOLS</p>'+[
+        ["qual","資格・登録要件","Qualification"],
+        ["decision","キャリア選択の比較","Decision"],
+        ["income","年収・所得の見通し","Income"],
+        ["prep","独立準備・事業モデル","Independence"],
+        ["monthly","月次レビュー","Monthly review"],
+        ["review","四半期レビュー","Quarterly review"],
+        ["settings","設定・バックアップ","Settings"]
+      ].map(([id,label,en])=>'<a href="#'+id+'"><span><b>'+label+'</b><small>'+en+'</small></span><span aria-hidden="true">›</span></a>').join("")+'</section>';
     case "settings":
       return settings();
     case "skills":
@@ -547,7 +547,7 @@ function screen(r) {
         button("marketPrompt", "求人調査プロンプト") +
         button("jobs", "調査JSONを取り込む") +
         "</div>" +
-        panel(
+        disclosure(
           "求人比較（万円）",
           table(
             ["企業", "掲載年収", "想定", "内定", "応募条件", "不足"],
@@ -596,7 +596,7 @@ function screen(r) {
     case "review":
       return (
         button("reviewPrompt", "レビュー共有プロンプト") +
-        panel(
+        disclosure(
           "四半期比較",
           table(
             ["項目", ...data.review.map((r) => r.title)],
@@ -608,37 +608,20 @@ function screen(r) {
         collection("review")
       );
     default:
-      return taxSequencePanel() + collection("qual");
+      return collection("qual") + disclosure("税法合格・大学院受験の条件",taxSequencePanel());
   }
 }
-function render() {
-  let r = route();
-  app.innerHTML =
-    '<p class="kicker">PERSONAL STRATEGY OFFICE</p><h1>' +
-    titlesEn[r] +
-    "</h1>" +
-    (broken
-      ? '<p class="alert">保存データを読み込めません。元データを書き出してから復元してください。</p>'
-      : "") +
-    screen(r);
-  $("#nav").innerHTML = nav
-    .map(
-      ([id, t]) =>
-        '<a class="' +
-        ((nav.some(([a]) => a === r) ? r : "more") === id ? "on" : "") +
-        '" href="#' +
-        id +
-        '">' +
-        t +
-        "</a>",
-    )
-    .join("");
-  if ($("#filter"))
-    $("#filter").onchange = (e) => {
-      filter = e.target.value;
-      render();
-    };
+const routeLabels={home:"ホーム",road:"ロードマップ",skills:"専門性",market:"転職・市場",more:"その他",qual:"資格・登録要件",decision:"意思決定",income:"年収・所得",prep:"独立準備",review:"四半期レビュー",monthly:"月次レビュー",settings:"設定・バックアップ"};
+const navIcons={home:"M3 11l9-8 9 8 M5 10v11h5v-7h4v7h5V10",road:"M5 4v16 M5 6h13l-3 4 3 4H5 M5 18h10",skills:"M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",market:"M3 7h18v13H3z M8 7V4h8v3 M3 12h18 M10 12v2h4v-2",more:"M4 5h6v6H4z M14 5h6v6h-6z M4 15h6v6H4z M14 15h6v6h-6z"};
+function render(){
+ const r=route(),active=nav.some(([id])=>id===r)?r:"more";
+ document.body.dataset.route=r;
+ app.innerHTML='<div class="career-page-heading"><div><p class="kicker">PERSONAL STRATEGY OFFICE</p><h1>'+esc(routeLabels[r])+'</h1><small>'+esc(titlesEn[r])+'</small></div>'+(active==="more"&&r!=="more"?'<a class="btn career-back" href="#more">‹ その他</a>':"")+'</div>'+
+ (broken?'<p class="alert">保存データを読み込めません。元データを書き出してから復元してください。</p>':"")+screen(r);
+ $("#nav").innerHTML=nav.map(([id,t])=>'<a class="'+(active===id?"on":"")+'" '+(active===id?'aria-current="page"':"")+' href="#'+id+'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="'+navIcons[id]+'"/></svg><span>'+esc(t)+'</span></a>').join("");
+ if($("#filter"))$("#filter").onchange=e=>{filter=e.target.value;render()};
 }
+
 function save(next, restore = false) {
   if (broken && !restore) throw Error("設定から復元してください");
   valid(next);

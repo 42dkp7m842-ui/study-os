@@ -40,7 +40,7 @@ const Nightly=(()=>{
   const first=[...planSlots(tm).filter(s=>s.date===tm),...dayItems(tm).filter(e=>accountingSubjects.includes(e.category))].sort((a,b)=>a.start.localeCompare(b.start))[0];
   const prompt=first?first.start+'　'+(first.title||first.name):'学習予定なし。休息やプライベートを優先';
   const history=Object.keys(state.dayNotes||{}).filter(k=>goalDateOK(k)&&note(k).dailyReport).sort().reverse();
-  return `<div class="mc"><section class="mc-cover"><small>DAILY REVIEW　／　30 MIN</small><h2>日報</h2><div class="mc-row"><span>${d}（${names[dow(d)]}）</span><span>${time(d)}</span></div></section>
+  return `<div class="mc"><section class="mc-cover report-cover"><div class="report-eyebrow"><small>MANAGEMENT &amp; CO.</small><small>DAILY / 30 MIN</small></div><h2>日報<span>Daily Review</span></h2><div class="report-meta"><span>${d}（${names[dow(d)]}）</span><span>${time(d)}</span></div></section>
   <form id="night-form" class="card weekly-form" onchange="Nightly.write(this,false)" onsubmit="event.preventDefault();Nightly.write(this,true)">
   ${note(shift(d,-1)).next?'<small>前夜に決めたこと</small><p>'+esc(note(shift(d,-1)).next)+'</p>':''}
   <small>01　／　10分</small>
