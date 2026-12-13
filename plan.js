@@ -38,7 +38,7 @@ function planTargets(date) {
 function orderedPlanTasks(subject) {
   // Completed items retain their place on the timeline so marking a task
   // complete cannot shift a later lesson into a previously scheduled slot.
-  const tasks=state.tasks.filter(t=>t.subject===subject && !/^lecture-0-[1-6]$/.test(t.id));
+  const tasks=state.tasks.filter(t=>t.subject===subject && !t.materialImport && !/^lecture-0-[1-6]$/.test(t.id));
   if(subject==='国徴')return taxMaterials(tasks);
   const lessons=tasks.filter(t=>t.kind==='lecture');
   const exercises=tasks.filter(t=>t.kind==='mcq'||t.kind==='tbs');
@@ -187,8 +187,8 @@ function planSlots(date) {
     for(const [gap,left] of cycle)reviews[task.subject].push({task,left,due:shift(base,gap),label:gap+'日後復習'});
     reviews[task.subject].sort((a,b)=>a.due.localeCompare(b.due));
   }
-  for(const t of state.tasks)if(firstLog.has(t.id)&&reviews[t.subject])enroll(t,firstLog.get(t.id));
-  const drills=state.tasks.filter(t=>t.subject==='FAR'&&['mcq','tbs'].includes(t.kind));
+  for(const t of state.tasks)if(!t.materialImport&&firstLog.has(t.id)&&reviews[t.subject])enroll(t,firstLog.get(t.id));
+  const drills=state.tasks.filter(t=>t.subject==='FAR'&&!t.materialImport&&['mcq','tbs'].includes(t.kind));
   const mock=mockDays().map((due,i)=>({due,left:240,label:'模試'+(i+1)+'｜時間を計って総合演習'}));
   const papers=taxPapers();
   const rotations=new Map();
@@ -198,7 +198,7 @@ function planSlots(date) {
     if(day>='2027-03-01'){kind='tbs';label='主要TBS・解答手順の再現';}
     if(day>='2027-03-15'){kind=(dow(day)%2?'mcq':'tbs');label='弱点再演習';}
     if(day>='2027-04-01'){kind=(dow(day)%2?'mcq':'tbs');label='総合演習・誤答の最終確認';}
-    let pool=subject==='FAR'?drills.filter(t=>t.kind===kind):state.tasks.filter(t=>t.subject===subject&&t.kind==='theory');
+    let pool=subject==='FAR'?drills.filter(t=>t.kind===kind):state.tasks.filter(t=>t.subject===subject&&!t.materialImport&&t.kind==='theory');
     if(subject==='FAR' && day>='2027-03-15'){
       const scores=new Map();
       for(const log of state.logs)if(log.date<day && log.accuracy!=null){
@@ -210,7 +210,7 @@ function planSlots(date) {
     }
     if(subject==='国徴'){
       const kind=dow(day)%2?'problem':'theory';
-      pool=state.tasks.filter(t=>t.subject===subject&&t.kind===kind);
+      pool=state.tasks.filter(t=>t.subject===subject&&!t.materialImport&&t.kind===kind);
       const weak=pool.filter(t=>state.logs.some(l=>l.taskId===t.id&&l.date<day&&l.accuracy!=null&&l.accuracy<80));
       if(weak.length)pool=weak;
       label=kind==='theory'?'理論を白紙から再現':'テーマ問題・誤答再演習';
@@ -243,7 +243,7 @@ function planSlots(date) {
       }
     }
   }
-  return out;
+  return out.concat(materialApprovedSlots(date)).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
 }
 function refreshApp(){
   const url=new URL(location.href);
@@ -293,7 +293,7 @@ function taxPapers(){
   const end=state.settings.taxExam||'2027-08-01';
   const last=shift(end,-1);
   const saturday=shift(last,-((dow(last)+1)%7));
-  const papers=state.tasks.filter(t=>t.subject==='国徴'&&t.kind==='past');
+  const papers=state.tasks.filter(t=>t.subject==='国徴'&&!t.materialImport&&t.kind==='past');
   return papers.flatMap((task,i)=>{
     const due=shift(saturday,-7*(papers.length-1-i));
     return [{task,due,left:Number(task.minutes)||120,label:'過去問・時間を計って答案作成'},

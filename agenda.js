@@ -65,7 +65,7 @@ function changeBgm(id,input) {
 }
 // A template occurrence keeps its source identity even after a move.
 const accountingStart='2026-11-28';
-const categories=['筋トレ','有酸素運動','FAR','簿記論','財務諸表論','学習予備','仕事','移動','睡眠','デート','外出','食事','入浴','休憩','その他'];
+const categories=['筋トレ','有酸素運動','FAR','簿記論','財務諸表論','学習予備','教材学習','仕事','移動','睡眠','デート','外出','食事','入浴','休憩','その他'];
 const exerciseCategory=d=>['','有酸素運動','筋トレ','有酸素運動','','筋トレ','筋トレ'][dow(d)];
 const studyCategory=c=>['FAR','国徴','学習予備'].includes(c);
 const exercise=c=>c==='筋トレ'||c==='有酸素運動';
@@ -237,7 +237,7 @@ function standard(date){
 }
 function conflictsFor(item){
   return dayItems(item.date).filter(other=>!other.autoRest&&other.id!==item.id&&other.start<item.end&&other.end>item.start&&
-    (!studyCategory(other.category)||studyCategory(item.category)||other.custom||other.legacy));
+    (!studyCategory(other.category)||studyCategory(item.category)||item.materialTaskId||other.custom||other.legacy));
 }
 function restoreItem(id){
   const old=state.agendaEdits?.[id];
@@ -300,6 +300,7 @@ function editItem(date,i,generated){
   if(e.status==='一部実施'){
     f.status.add(new Option('一部実施','一部実施'));f.status.value='一部実施';
   }
+  if(e.materialTaskId){f.category.disabled=true;f.fixed.disabled=true;}
   f.fixed.checked=e.fixed;f.duration.value=mins(e.end)-mins(e.start);
   function hints(){
     const area=form.querySelector('#agendaFree');
@@ -339,6 +340,7 @@ function editItem(date,i,generated){
     data.actual=f.actual.value===''?null:Number(f.actual.value);
     if(exercise(data.category)&&data.status==='実施済'&&data.actual==null){$('agendaWarning').textContent='移動・着替えを除く実際の運動時間を入力してください。';return;}
     const changed=i==null||['start','end','date','category'].some(k=>data[k]!==e[k]);
+    if(e.materialTaskId&&changed&&(e.status==='実施済'||state.logs.some(l=>l.taskId===e.materialTaskId&&l.date===e.date&&l.planStart===e.start))){$('agendaWarning').textContent='実績のある教材予定は移動できません。';return;}
     const conflicts=conflictsFor(data);
     if(changed&&conflicts.length){$('agendaWarning').textContent='重複 '+conflicts.map(x=>x.start+'〜'+x.end+' '+x.name).join('、');return;}
     if(data.id.startsWith('manual/')&&!data.initial)data.initial={...data};
@@ -376,8 +378,8 @@ function timetableEntry(date,row,item){
   if(item?.nightly)return execSpecialRow(date,row,`Nightly.open('${date}')`,!!state.dayNotes?.[date]?.dailyReport);
   if(item?.board)return execSpecialRow(date,row,`Board.open('${date}')`,false);
   const lesson=row.subject!==undefined;
-  const separate=lesson||item?.missed;
-  const key=lesson?lessonStatusKey(date,row):item.id;
+  const separate=lesson&&!row.materialItem||item?.missed;
+  const key=lesson&&!row.materialItem?lessonStatusKey(date,row):item.id;
   const choice=separate?state.scheduleStatus?.[key]:item.status;
   const study=lesson||accountingSubjects.includes(row.category);
   const taskId=lesson?row.id:row.category==='簿記論'?'studying-boki':'studying-zai';
@@ -392,7 +394,7 @@ function timetableEntry(date,row,item){
     ? `editItem('${date}',${row.index})`
     : `editRecovery('${date}','${row.start}','${row.end}','${row.subject}')`;
   return `<div class="timetable-entry" data-tone="${weekBlockKind(row)}" data-status="${esc(status)}">
-    <button data-index="${row.index}" data-study="${study?'1':'0'}" draggable="${row.index>=0&&!lesson&&!item?.missed}" ondragstart="event.dataTransfer.setData('application/x-agenda',JSON.stringify(['${date}',${row.index}]))" oncontextmenu="event.preventDefault();this.click()" class="agenda-row secondary" data-category="${esc(row.category)}" onclick="openExecutiveDetail(this)">
+    <button data-index="${row.index}" data-study="${study?'1':'0'}" data-material="${row.materialItem?'1':'0'}" draggable="${row.index>=0&&!lesson&&!item?.missed}" ondragstart="event.dataTransfer.setData('application/x-agenda',JSON.stringify(['${date}',${row.index}]))" oncontextmenu="event.preventDefault();this.click()" class="agenda-row secondary" data-category="${esc(row.category)}" onclick="openExecutiveDetail(this)">
       <b class="entry-time">${row.start}<small>${row.end}</small></b><span class="exec-entry-body"><span class="entry-title">${esc(row.name)}</span><small>${mins(row.end)-mins(row.start)}分 · ${esc(row.category)}${detail}</small></span>
     </button>
     <div class="exec-status-control"><span aria-hidden="true">${marks[status]||"○"}</span><select class="quick-status" aria-label="${esc(row.name)}の実施状況" data-date="${date}" data-item="${separate?'':esc(item.id)}" data-key="${esc(key)}" data-start="${row.start}" data-end="${row.end}" data-task="${esc(taskId)}" data-subject="${esc(row.category)}" data-title="${esc(row.name)}" onchange="saveTimetableStatus(this)">${options}</select></div>
@@ -443,14 +445,14 @@ function saveTimetableStatus(field){
 }
 function scheduleRows(date,slots,items=dayItems(date)) {
   const rows=items.flatMap((e,i)=>{
-    if(e.missed||(studyCategory(e.category)&&e.category!=='学習予備'))return [];
+    if(e.missed||e.materialTaskId||(studyCategory(e.category)&&e.category!=='学習予備'))return [];
     const parts=e.category==='学習予備'?gaps([...fixedParts(date),...slots.filter(s=>s.date===date).map(s=>[mins(s.start),mins(s.end)])],mins(e.start),mins(e.end)):[[mins(e.start),mins(e.end)]];
     return parts.map(([a,b])=>({start:hh(a),end:hh(b),name:e.name,category:e.category,label:e.fixed?'固定':'固定解除',index:i}));
   });
   for(const slot of slots.filter(s=>s.date===date)){
-    const index=items.findIndex(e=>studyCategory(e.category)&&e.start<=slot.start&&e.end>=slot.end);
+    const index=items.findIndex(e=>slot.materialItem?e.id===slot.materialItem:studyCategory(e.category)&&e.start<=slot.start&&e.end>=slot.end);
     const block=items[index];
-    rows.push({...slot,name:block?.custom&&block.category!=='学習予備'?block.name+'｜'+slot.title:slot.title,category:slot.subject,label:({required:'学習枠',buffer:'通常予備',emergency:'日曜緊急予備',available:'振替'})[slot.kind],index});
+    rows.push({...slot,name:slot.materialItem?slot.title:block?.custom&&block.category!=='学習予備'?block.name+'｜'+slot.title:slot.title,category:slot.subject,label:({required:'学習枠',buffer:'通常予備',emergency:'日曜緊急予備',available:'振替',material:'教材計画'})[slot.kind],index});
   }
   for(const [a,b] of gaps(rows.map(r=>[mins(r.start),mins(r.end)]).concat(items.filter(e=>e.missed).map(e=>[mins(e.start),mins(e.end)]))))rows.push({start:hh(a),end:hh(b),name:'空き時間'});
   return rows.sort((a,b)=>a.start.localeCompare(b.start));
@@ -503,11 +505,11 @@ function openExecutiveDetail(button){
    if(Number.isInteger(index)&&index>=0)editItem(data.date,index);
    else editRecovery(data.date,data.start,data.end,data.subject);
  });
- if(study)add('振替を確認',()=>{selected=data.date;go('day');showRecovery(data.start,data.end)});
+ if(study&&button.dataset.material!=='1')add('振替を確認',()=>{selected=data.date;go('day');showRecovery(data.start,data.end)});
  d.addEventListener('cancel',e=>{e.preventDefault();close()});document.body.append(d);d.showModal();
 }
 function weekBlockKind(row){
- const subject=row.subject||row.category;
+ const subject=row.subject||row.materialSubject||row.category;
  if(subject==='休憩')return 'rest';
  if(subject==='学習予備'||subject==='予備')return 'reserve';
  if(['FAR','REG','AUD','TCP','BAR','ISC'].includes(subject))return 'study';
@@ -622,7 +624,9 @@ function syncStudyLogs(){
   }
   for(const e of Object.values(state.agendaEdits||{})){
     if(e.deleted||e.status!=='実施済')continue;
-    if(accountingSubjects.includes(e.category)){
+    if(e.materialTaskId){
+      wanted.set(e.id,{date:e.date,planStart:e.start,minutes:e.actual??(mins(e.end)-mins(e.start)),subject:e.materialSubject,taskId:e.materialTaskId,title:e.name});
+    }else if(accountingSubjects.includes(e.category)){
       const taskId=e.category==='簿記論'?'studying-boki':'studying-zai';
       wanted.set(e.id,{date:e.date,planStart:e.start,minutes:e.actual??(mins(e.end)-mins(e.start)),subject:e.category,taskId,title:e.name});
     }else if(['FAR','国徴'].includes(e.category)){
