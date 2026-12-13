@@ -145,7 +145,7 @@ function scheduleAutomaticRests(date,items){
   return [...items,...generated].sort((a,b)=>a.start.localeCompare(b.start));
 }
 function autoRestRow(item){
-  return '<div class="auto-rest-row"><span><b>'+esc(item.start)+'–'+esc(item.end)+'</b>　休憩'+(item.restPotential?'（予備枠）':'')+'</span><small>'+ (mins(item.end)-mins(item.start))+'分 · スマホを見ずに離席・水分補給</small></div>';
+  return '<div class="auto-rest-row" data-tone="rest"><span><b>'+esc(item.start)+'–'+esc(item.end)+'</b>　休憩'+(item.restPotential?'（予備枠）':'')+'</span><small>'+ (mins(item.end)-mins(item.start))+'分 · スマホを見ずに離席・水分補給</small></div>';
 }
 
 function storedDayItems(date){
@@ -272,7 +272,7 @@ function dayEditor(date){
   for(const [i,e] of items.entries())for(const other of items.slice(i+1)){
     if(e.end>other.start&&e.start<other.end&&(!studyCategory(e.category)||e.custom)&&(!studyCategory(other.category)||other.custom))warnings.push(esc(e.name)+'・'+esc(other.name)+' '+other.start+'〜'+(other.end<e.end?other.end:e.end));
   }
-  const rows=items.map((e,i)=>e.autoRest?autoRestRow(e):'<button type="button" class="agenda-row secondary" data-category="'+esc(e.category)+'" onclick="editItem(\''+date+'\','+i+')"><b>'+esc(e.start)+'–'+esc(e.end)+'</b> '+esc(e.name)+'<small>'+esc(e.category)+' · '+(e.deleted?'解除':e.fixed?'固定':'固定解除')+' · ' +esc(e.status||'予定')+'</small></button>').join('');
+  const rows=items.map((e,i)=>e.autoRest?autoRestRow(e):'<button type="button" class="agenda-row secondary" data-tone="'+weekBlockKind(e)+'" data-category="'+esc(e.category)+'" onclick="editItem(\''+date+'\','+i+')"><b>'+esc(e.start)+'–'+esc(e.end)+'</b> '+esc(e.name)+'<small>'+esc(e.category)+' · '+(e.deleted?'解除':e.fixed?'固定':'固定解除')+' · ' +esc(e.status||'予定')+'</small></button>').join('');
   return '<section class="card"><details><summary>'+date+'（'+names[dow(date)]+'）の予定編集・空き時間</summary>'+rows+'<p class="fine">空き '+parts.map(([a,b])=>hh(a)+'–'+hh(b)).join('、')+'</p><p>翌朝までの睡眠 '+fmt(sleep)+'</p>'+(sleep<420?'<p class="notice">7時間に不足します。就寝を'+fmt(420-sleep)+'早めるか、翌朝の起床を遅らせ、重なる運動・入浴の時間を編集してください。</p>':'')+warnings.map(w=>'<p class="notice">重複 '+w+'。予定をタップして調整してください。</p>').join('')+'<div class="actions"><button onclick="editItem(\''+date+'\')">予定を追加</button><button class="secondary" onclick="standard(\''+date+'\')">標準に戻す</button>'+(state.agendaUndo!=null?'<button class="secondary" onclick="agendaUndo()">直前の編集を取消</button>':'')+'</div>'+exceptions.map((e,i)=>'<p>'+esc(e.name)+' · '+(e.deleted?'今回解除':'振替先 '+e.date)+' <button onclick="restoreException(\''+date+'\','+i+')">復元</button></p>') .join('')+'</details></section>';
 }
 function restoreException(date,i){
@@ -391,7 +391,7 @@ function timetableEntry(date,row,item){
   const edit=row.index>=0
     ? `editItem('${date}',${row.index})`
     : `editRecovery('${date}','${row.start}','${row.end}','${row.subject}')`;
-  return `<div class="timetable-entry" data-status="${esc(status)}">
+  return `<div class="timetable-entry" data-tone="${weekBlockKind(row)}" data-status="${esc(status)}">
     <button data-index="${row.index}" data-study="${study?'1':'0'}" draggable="${row.index>=0&&!lesson&&!item?.missed}" ondragstart="event.dataTransfer.setData('application/x-agenda',JSON.stringify(['${date}',${row.index}]))" oncontextmenu="event.preventDefault();this.click()" class="agenda-row secondary" data-category="${esc(row.category)}" onclick="openExecutiveDetail(this)">
       <b class="entry-time">${row.start}<small>${row.end}</small></b><span class="exec-entry-body"><span class="entry-title">${esc(row.name)}</span><small>${mins(row.end)-mins(row.start)}分 · ${esc(row.category)}${detail}</small></span>
     </button>
@@ -469,7 +469,7 @@ function timetable(date,slots){
 }
 
 function execSpecialRow(date,row,action,done){
- return `<div class="timetable-entry exec-special" data-status="${done?'実施済':'予定'}"><button class="secondary agenda-row" onclick="${esc(action)}"><b class="entry-time">${row.start}<small>${row.end}</small></b><span class="exec-entry-body"><span class="entry-title">${esc(row.name)}</span><small>${mins(row.end)-mins(row.start)}分 · ${esc(row.category)}</small></span><span class="exec-special-arrow" aria-hidden="true">${done?'✓':'›'}</span></button></div>`;
+ return `<div class="timetable-entry exec-special" data-tone="${weekBlockKind(row)}" data-status="${done?'実施済':'予定'}"><button class="secondary agenda-row" onclick="${esc(action)}"><b class="entry-time">${row.start}<small>${row.end}</small></b><span class="exec-entry-body"><span class="entry-title">${esc(row.name)}</span><small>${mins(row.end)-mins(row.start)}分 · ${esc(row.category)}</small></span><span class="exec-special-arrow" aria-hidden="true">${done?'✓':'›'}</span></button></div>`;
 }
 function openExecutiveDetail(button){
  const field=button.closest('.timetable-entry')?.querySelector('.quick-status');
@@ -506,10 +506,16 @@ function openExecutiveDetail(button){
  d.addEventListener('cancel',()=>d.remove());document.body.append(d);d.showModal();
 }
 function weekBlockKind(row){
- if(row.category==='休憩')return 'rest';
- if(row.subject!==undefined||accountingSubjects.includes(row.category))return 'study';
- if(row.category==='仕事'||row.category==='経営'||row.category==='日報')return 'work';
- if(row.category==='睡眠')return 'sleep';
+ const subject=row.subject||row.category;
+ if(subject==='休憩')return 'rest';
+ if(subject==='学習予備'||subject==='予備')return 'reserve';
+ if(['FAR','REG','AUD','TCP','BAR','ISC'].includes(subject))return 'study';
+ if(['簿記論','財務諸表論','国徴','国税徴収法','所得税法','法人税法','相続税法','消費税法','酒税法','住民税','事業税','固定資産税'].includes(subject))return 'tax';
+ if(row.subject!==undefined)return 'study';
+ if(['仕事','移動'].includes(subject))return 'work';
+ if(['経営','日報'].includes(subject))return 'management';
+ if(exercise(subject))return 'exercise';
+ if(subject==='睡眠')return 'sleep';
  return 'life';
 }
 function executiveWeek(w,slots){
@@ -523,9 +529,9 @@ function executiveWeek(w,slots){
  const cols=groups.map(g=>{
    const lanes=[];const blocks=g.rows.map((r,i)=>({r,i,a:Math.max(first,mins(r.start)),z:Math.min(end,mins(r.end))})).filter(x=>x.r.category&&x.z>x.a).map(x=>{let lane=lanes.findIndex(v=>v<=x.a);if(lane<0)lane=lanes.length;lanes[lane]=x.z;return {...x,lane}});
    const width=100/Math.max(1,lanes.length);
-   return '<div class="exec-week-col" style="height:'+height+'px">'+times.map(t=>'<i class="exec-grid-line" style="top:'+((t-first)*scale)+'px"></i>').join('')+blocks.map(({r,i,a,z,lane})=>{const kind=weekBlockKind(r),label=r.start+'–'+r.end+' '+r.name;return '<button type="button" class="exec-week-block '+kind+'" aria-label="'+esc(g.date+' '+label)+'" title="'+esc(label)+'" style="top:'+((a-first)*scale)+'px;height:'+((z-a)*scale)+'px;left:'+(lane*width)+'%;width:'+width+'%" onclick="openExecutiveWeekRow(\''+g.date+'\','+i+')">'+(z-a>=30?'<b>'+esc(kind==='study'?r.category:r.name)+'</b>':'')+(z-a>=65?'<small>'+esc(r.start)+'</small>':'')+'</button>'}).join('')+'</div>';
+   return '<div class="exec-week-col" style="height:'+height+'px">'+times.map(t=>'<i class="exec-grid-line" style="top:'+((t-first)*scale)+'px"></i>').join('')+blocks.map(({r,i,a,z,lane})=>{const kind=weekBlockKind(r),label=r.start+'–'+r.end+' '+r.name;return '<button type="button" class="exec-week-block '+kind+'" aria-label="'+esc(g.date+' '+label)+'" title="'+esc(label)+'" style="top:'+((a-first)*scale)+'px;height:'+((z-a)*scale)+'px;left:'+(lane*width)+'%;width:'+width+'%" onclick="openExecutiveWeekRow(\''+g.date+'\','+i+')">'+(z-a>=30?'<b>'+esc(kind==='study'||kind==='tax'?r.category:r.name)+'</b>':'')+(z-a>=65?'<small>'+esc(r.start)+'</small>':'')+'</button>'}).join('')+'</div>';
  }).join('');
- return '<section class="card exec-week"><div class="exec-date"><button class="secondary" aria-label="前週" onclick="selected=shift(selected,-7);render()">‹</button><h3>'+esc(dates[0].slice(5)+' — '+dates[6].slice(5))+'</h3><button class="secondary" aria-label="翌週" onclick="selected=shift(selected,7);render()">›</button></div><div class="exec-metrics">'+[['学習予定',fmt(total)],['計画休憩',fmt(rest)],['実績率',pct===null?'—':pct+'%']].map(([l,v])=>'<div><small>'+l+'</small><strong>'+esc(v)+'</strong></div>').join('')+'</div><div class="exec-week-scroll" tabindex="0" aria-label="週間カレンダー 横にスクロール可能"><div class="exec-week-grid"><div></div>'+dates.map(d=>'<button class="secondary exec-week-day" aria-current="'+(d===today()?'date':'false')+'" onclick="selected=\''+d+'\';go(\'day\')">'+esc(names[dow(d)])+'<b>'+Number(d.slice(8))+'</b></button>').join('')+'<div class="exec-week-axis" style="height:'+height+'px">'+times.map(t=>'<span style="top:'+((t-first)*scale)+'px">'+hh(t)+'</span>').join('')+'</div>'+cols+'</div></div><div class="exec-week-legend">'+[['study','学習'],['work','仕事・会議・日報'],['life','生活・運動'],['rest','休憩'],['sleep','睡眠']].map(([k,l])=>'<span><i class="'+k+'"></i>'+l+'</span>').join('')+'</div><small>日付で日次予定へ。ブロックをタップして詳細を開けます。朝6時以前の睡眠は省略。</small></section>';
+ return '<section class="card exec-week"><div class="exec-date"><button class="secondary" aria-label="前週" onclick="selected=shift(selected,-7);render()">‹</button><h3>'+esc(dates[0].slice(5)+' — '+dates[6].slice(5))+'</h3><button class="secondary" aria-label="翌週" onclick="selected=shift(selected,7);render()">›</button></div><div class="exec-metrics">'+[['学習予定',fmt(total)],['計画休憩',fmt(rest)],['実績率',pct===null?'—':pct+'%']].map(([l,v])=>'<div><small>'+l+'</small><strong>'+esc(v)+'</strong></div>').join('')+'</div><div class="exec-week-scroll" tabindex="0" aria-label="週間カレンダー 横にスクロール可能"><div class="exec-week-grid"><div></div>'+dates.map(d=>'<button class="secondary exec-week-day" aria-current="'+(d===today()?'date':'false')+'" onclick="selected=\''+d+'\';go(\'day\')">'+esc(names[dow(d)])+'<b>'+Number(d.slice(8))+'</b></button>').join('')+'<div class="exec-week-axis" style="height:'+height+'px">'+times.map(t=>'<span style="top:'+((t-first)*scale)+'px">'+hh(t)+'</span>').join('')+'</div>'+cols+'</div></div><div class="exec-week-legend">'+[["study","USCPA"],["tax","税理士"],["work","仕事・移動"],["management","日報・会議"],["exercise","運動"],["life","生活・私用"],["rest","休憩"],["sleep","睡眠"],["reserve","学習予備"]].map(([k,l])=>'<span><i class="'+k+'"></i>'+l+'</span>').join('')+'</div><small>日付で日次予定へ。ブロックをタップして詳細を開けます。朝6時以前の睡眠は省略。</small></section>';
 }
 function openExecutiveWeekRow(date,i){
  const items=dayItems(date),rows=scheduleRows(date,planSlots(date),items),r=rows[i];
