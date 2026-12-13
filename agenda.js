@@ -100,7 +100,7 @@ function baseDay(date){
   return list;
 }
 
-const automaticRestStart='2026-12-15';
+const automaticRestStart='2026-12-14';
 function plannedRestRanges(flexible, protectedStudy, blocked) {
   // 0: non-study, 1: flexible study, 2: protected study.
   const minute=new Uint8Array(1440);
