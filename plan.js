@@ -108,7 +108,8 @@ function weeklyRecovery(cap, sun, sunParts, carry) {
     parts=eligible(date,parts);
     let used=0;
     const excluded=Object.values(state.agendaEdits||{}).filter(e=>e.recovery?.date===date).map(e=>[mins(e.recovery.start),mins(e.recovery.end)]);
-    for(const [start,end] of parts.flatMap(([a,b])=>gaps(excluded,a,b))){
+    const occupied=date>=combinedEveningStart?slots.filter(s=>s.date===date).map(s=>[s.start,s.end]):[];
+    for(const [start,end] of parts.flatMap(([a,b])=>gaps([...excluded,...occupied],a,b))){
       let cursor=start;
       while(cursor<end&&used<limit){
         const need=lost.find(block=>block.minutes>0 && (block.subject!=='国徴'||date<accountingStart) && date<(block.subject==='FAR'?state.settings.farExam:taxEnd()));
@@ -286,7 +287,7 @@ function rolloverReviewKey(title){return /^(\d+)日後復習(?:｜|$)/.exec(titl
 function rolloverOther(title){return /^(?:章別MCQ・誤答の解き直し|全範囲MCQ・初見と誤答の再テスト|主要TBS・解答手順の再現|弱点再演習|総合演習・誤答の最終確認|理論を白紙から再現|テーマ問題・誤答再演習|過去問・時間を計って答案作成|採点・不足した根拠と語句を書き直す|模試\d+｜)/.test(title||'')}
 function rolloverInitial(title){return !rolloverReviewKey(title)&&!rolloverOther(title)}
 function rolloverSignature(day){
- return JSON.stringify([weekIntervals(day).filter(s=>s.date===day).map(s=>[s.start,s.end,s.subject,s.kind]),dayItems(day).map(e=>[e.id,e.start,e.end,e.category,e.materialTaskId||'']),state.settings.farExam,state.settings.taxExam]);
+ return JSON.stringify(['v71-clean-slots',weekIntervals(day).filter(s=>s.date===day).map(s=>[s.start,s.end,s.subject,s.kind]),dayItems(day).map(e=>[e.id,e.start,e.end,e.category,e.materialTaskId||'']),state.settings.farExam,state.settings.taxExam]);
 }
 function rolloverStored(day){
  const v=state.rolloverPlans?.[day];
@@ -373,7 +374,7 @@ function rolloverDrill(day,subject,model,rotations){
 }
 function rolloverAllocateDay(day,intervals,model,locked,clock,rotations){
  const out=locked.slice();
- const occupied=locked.map(r=>[mins(r.start),mins(r.end)]);
+ const occupied=locked.map(r=>[mins(r.start),mins(r.end)]).concat(fixedParts(day));
  for(const slot of intervals){
   if(slot.subject==='FAR'&&day>=state.settings.farExam||slot.subject==='国徴'&&day>=taxEnd())continue;
   const q=model.queues[slot.subject],r=model.reviews[slot.subject];if(!q||!r)continue;
@@ -387,7 +388,7 @@ function rolloverAllocateDay(day,intervals,model,locked,clock,rotations){
     const n=Math.min(entry.left,b-cursor),task=entry.task;if(!(n>0))break;
     const title=entry.label?(task?entry.label+'｜'+task.name:entry.label):task.name;
     out.push({...slot,date:day,start:hh(cursor),end:hh(cursor+n),title,id:task?.id||entry.id,repeat:!!entry.label,due:entry.due});
-    entry.left-=n;cursor+=n;
+    occupied.push([cursor,cursor+n]);entry.left-=n;cursor+=n;
     if(entry===next)model.addReview(task,day);
    }
   }
@@ -408,6 +409,15 @@ function rolloverAllocateDay(day,intervals,model,locked,clock,rotations){
  }
  return out.sort((a,b)=>a.start.localeCompare(b.start));
 }
+function rolloverValidRows(day,rows){
+ const occupied=fixedParts(day).slice();
+ for(const r of rows){
+  const a=mins(r.start),b=mins(r.end);
+  if(!(b>a)||occupied.some(([x,y])=>x<b&&y>a))return false;
+  occupied.push([a,b]);
+ }
+ return true;
+}
 function planSlots(date){
  const now=today(),end=weekStart(date),first=weekStart(now),legacy=end<=first?legacyPlanSlots(date):[];
  if(end<first){
@@ -419,7 +429,16 @@ function planSlots(date){
  const clockDate=new Date(),clock=clockDate.getHours()*60+clockDate.getMinutes();
  const oldToday=rolloverStored(now),signature=rolloverSignature(now);
  const prior=oldToday?.rows||legacyPlanSlots(now).filter(r=>r.date===now&&!r.materialItem);
- const locked=prior.filter(r=>mins(r.start)<clock||rolloverMatched(evidence,r)>0||state.scheduleStatus?.[lessonStatusKey(now,r)]==='実施済');
+ const validToday=weekIntervals(now).filter(s=>s.date===now),fixed=fixedParts(now),locked=[];
+ // Do not carry stale time blocks into a new fixed timetable. Recorded study remains in logs.
+ for(const r of prior.slice().sort((a,b)=>a.start.localeCompare(b.start))){
+  const start=mins(r.start),end=mins(r.end);
+  if(!(end>start)||!materialAllowedOn(model.tasks.get(r.id),now))continue;
+  if(fixed.some(([a,b])=>a<end&&b>start)||locked.some(x=>mins(x.start)<end&&mins(x.end)>start))continue;
+  const recorded=rolloverMatched(evidence,r)>0||state.scheduleStatus?.[lessonStatusKey(now,r)]==='実施済';
+  const fits=r.carryover?typeOf(now)!=='off':validToday.some(s=>s.subject===r.subject&&s.start<=start&&s.end>=end);
+  if(recorded||fits&&start<clock)locked.push(r);
+ }
  if(end===first){
   const past=legacy.filter(r=>r.date<now&&!rolloverStored(r.date)&&!r.materialItem);
   out.push(...past);
@@ -429,7 +448,7 @@ function planSlots(date){
   const intervals=weekIntervals(week);
   for(const day of weekDays(week).filter(d=>d>=now)){
    let rows;
-   if(day===now&&oldToday?.signature===signature){
+   if(day===now&&oldToday?.signature===signature&&rolloverValidRows(day,oldToday.rows)){
     rows=oldToday.rows;
     for(const row of rows)rolloverForecast(model,row,evidence,clock);
    }else{

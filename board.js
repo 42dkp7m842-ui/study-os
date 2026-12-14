@@ -14,7 +14,7 @@ const Board=(()=>{
  }
  function booking(date){
   if(date<'2026-12-12'||![5,6].includes(dow(date)))return [];
-  const fri=dow(date)===5,start=fri?'22:30':week(date).meetingTime||'06:00';
+  const fri=dow(date)===5,start=fri?(date>=combinedEveningStart?'22:15':'22:30'):week(date).meetingTime||'06:00';
   return [{id:date+'/management',board:true,date,origin:date,start,end:hh(mins(start)+(fri?15:60)),category:'経営',fixed:true,name:fri?'週次仮締め・会議準備':kinds.slice(0,levels(date)+1).join('・')+'経営会議'}];
  }
  function stats(w){
@@ -124,7 +124,7 @@ const Board=(()=>{
   <p>KPI　稼働 ${s.days} / ${r.activeTarget??6}日<br>先行指標　スマホ隔離 ${s.focus} / ${r.focusTarget??6}回</p>
   <small>当初の仮値は必須枠の利用可能時間。残り見込みが未指定なら、見込みは実績＋今日の残り必須分＋翌日以降の必須分。</small></section>
   ${section('目標・指標・時間予算',form('target',field('goal','経営目標',r.goal)+field('activeTarget','稼働日目標',r.activeTarget??6,'number','required')+field('focusTarget','スマホ隔離セッション目標',r.focusTarget??6,'number','required')+(r.initial==null?field('initial','当初予算（分・保存後固定）',s.initial,'number','required'):'')+field('revised','修正予算（分・空欄で当初に戻す）',r.revised,'number')+field('instruction','今週の業務指示',r.instruction)))}
-  <section class="card"><h3>経営会議　${sat}</h3><p>金 22:30–22:45　週次仮締め・準備<br>土 ${time}–${hh(mins(time)+60)}　${b?.name||'経営会議'}</p>
+  <section class="card"><h3>経営会議　${sat}</h3><p>金 22:15–22:30　週次仮締め・準備<br>土 ${time}–${hh(mins(time)+60)}　${b?.name||'経営会議'}</p>
   ${clash.length?'<p role="alert">重複あり　'+esc(clash.join('、'))+'。予定または会議時刻を調整してください。</p>':''}
   ${form('time',field('meetingTime','この週の土曜開始時刻',time,'time','required max="23:00"'),'時刻を変更')}
   <button class="secondary" onclick="Board.closeWeek()">仮締めを記録</button>${r.snapshot?'<details><summary>仮締め時点の報告</summary><pre>'+esc(r.snapshot)+'</pre></details>':''}

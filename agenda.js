@@ -163,8 +163,12 @@ function storedDayItems(date){
     id:'missed/'+date+'/'+r.start,date,origin:date,start:r.start,end:r.end,
     category:'振替元',name:r.name||r.reason||'未実行時間',fixed:true,missed:true
   }));
-  const items=[...Board.booking(date),...baseDay(date),...events,...moves,...missed].filter(e=>!edits[e.id]).concat(Object.values(edits).filter(e=>!e.deleted&&e.date===date&&!(date>=combinedEveningStart&&date>=today()&&e.id===date+'/bath'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'))).map(e=>{
+  const items=[...Board.booking(date),...baseDay(date),...events,...moves,...missed].filter(e=>!edits[e.id]).concat(Object.values(edits).filter(e=>!e.deleted&&e.date===date&&!(date>=combinedEveningStart&&date>=today()&&e.id.startsWith(date+'/study-')&&e.origin===date&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')&&!baseDay(date).some(x=>x.id===e.id))&&!(date>=combinedEveningStart&&date>=today()&&e.id===date+'/bath'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'))).map(e=>{
     if(date>=combinedEveningStart&&date>=today()&&e.id===date+'/evening-routine'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'))return {...e,name:'入浴 → 夕食・家事'};
+    if(date>=combinedEveningStart&&date>=today()&&e.id.startsWith(date+'/study-')&&e.origin===date&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')){
+      const standard=baseDay(date).find(x=>x.id===e.id);
+      if(standard)return {...e,start:standard.start,end:standard.end,name:standard.name,category:standard.category};
+    }
     // A status-only copy of the old default must not freeze its old duration.
     // Keep past, completed, manually modified and moved occurrences intact.
     if(date>=cardioShortenStart&&date>=today()&&e.category==='有酸素運動'&&e.id===date+'/sport'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')){
@@ -409,7 +413,9 @@ function timetableEntry(date,row,item){
   const study=lesson||accountingSubjects.includes(row.category);
   const taskId=lesson?row.id:row.category==='簿記論'?'studying-boki':'studying-zai';
   const progress=study?studyProgress(date,row,taskId,choice):null;
-  const status=progress?.status||choice||'予定';
+  const rawStatus=progress?.status||choice||'予定';
+  const elapsedSlot=date<today()||date===today()&&row.end<=hh(new Date().getHours()*60+new Date().getMinutes());
+  const status=study&&elapsedSlot&&rawStatus==='予定'?'未実施':rawStatus;
   const marks=study?{'予定':'○','一部実施':'◐','実施済':'✓','未実施':'−'}:{'予定':'○','実施済':'✓','未実施':'−'};
   const detail=progress?.actual?` · 実績 ${progress.actual}分 / 予定 ${progress.planned}分${status==='一部実施'?' · 残り '+(progress.planned-progress.actual)+'分':''}`:'';
   const options=Object.entries(marks).map(([value,mark])=>
