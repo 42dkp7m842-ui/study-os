@@ -139,7 +139,7 @@ function checkBackup(data){
  const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
  if(!object(data)||!object(data.settings)||!object(data.days))throw Error('設定・日付情報が不正です');
  for(const key of ['tasks','logs','reviews','events','missedTimes','habits','experiments','periodAI'])if(data[key]!=null&&(!Array.isArray(data[key])||!data[key].every(object)))throw Error(key+' の形式を確認してください');
- for(const key of ['agendaEdits','scheduleStatus','habitMarks','dayNotes','phoneLimits','periodReviews'])if(data[key]!=null&&!object(data[key]))throw Error(key+' の形式を確認してください');
+ for(const key of ['agendaEdits','scheduleStatus','habitMarks','dayNotes','phoneLimits','periodReviews','rolloverPlans'])if(data[key]!=null&&!object(data[key]))throw Error(key+' の形式を確認してください');
  if(data.settings.officeDays&&!Array.isArray(data.settings.officeDays))throw Error('出社曜日が不正です');
  for(const h of data.habits||[])if(typeof h.days!=='string'||typeof h.name!=='string')throw Error('習慣の形式が不正です');
  if(data.timer!=null&&(!object(data.timer)||!Number.isFinite(data.timer.started)))throw Error('タイマーの形式が不正です');
@@ -161,12 +161,13 @@ function paceDetail(){const date=today(),tasks=state.tasks.filter(t=>t.subject==
  return `<p>残り必要時間の推定 ${fmt(Math.round(remaining))} ／ 必要な週間ペース ${days?Math.ceil(remaining*7/days/60*10)/10+'時間':'期限を確認'}</p><small>${completed.length?'実測のある完了教材 '+completed.length+'件の実測／見積比で補正':'実測のある完了教材が不足。登録済みの見積もりを使用'}</small>`}
 function capturePlan(date){
  if(date!==today())return;
- const byTask=planSlots(date).filter(s=>s.date===date&&s.kind==='required').map(s=>({id:s.id,subject:s.subject,start:s.start,end:s.end}));
+ const slots=planSlots(date).filter(s=>s.date===date),oldRollover=state.rolloverPlans?.[date],rollChanged=captureRolloverPlan(date,slots);
+ const byTask=slots.filter(s=>['required','material'].includes(s.kind)).map(s=>({id:s.id,subject:s.subject,start:s.start,end:s.end}));
  for(const e of dayItems(date).filter(e=>accountingSubjects.includes(e.category)))byTask.push({id:e.category==='簿記論'?'studying-boki':'studying-zai',subject:e.category,start:e.start,end:e.end});
  const record={type:typeOf(date),tasks:byTask};const previous=state.dailyPlans?.[date];
- if(previous&&JSON.stringify(previous.current)===JSON.stringify(record))return;
+ if(!rollChanged&&previous&&JSON.stringify(previous.current)===JSON.stringify(record))return;
  state.dailyPlans??={};state.dailyPlans[date]={original:previous?.original||record,current:record};
- try{localStorage.setItem(KEY,JSON.stringify(state))}catch{if(previous)state.dailyPlans[date]=previous;else delete state.dailyPlans[date]}
+ try{localStorage.setItem(KEY,JSON.stringify(state))}catch{if(previous)state.dailyPlans[date]=previous;else delete state.dailyPlans[date];if(rollChanged){if(oldRollover)state.rolloverPlans[date]=oldRollover;else delete state.rolloverPlans[date]}}
 }
 function planRates(){
  const r=reportRange(),groups=[{}, {}, {}];let total=0,actual=0;

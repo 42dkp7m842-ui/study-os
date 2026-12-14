@@ -617,8 +617,9 @@ function syncStudyLogs(){
     if(!record){
       let parts;try{parts=JSON.parse(key);}catch{continue;}
       if(!Array.isArray(parts)||parts.length!==5||!/^\d{4}-\d{2}-\d{2}$/.test(parts[0]))continue;
-      const slot=lessons(parts[0]).find(s=>lessonStatusKey(parts[0],s)===key);
+      const slot=lessons(parts[0]).find(s=>lessonStatusKey(parts[0],s)===key)||legacyPlanSlots(parts[0]).find(s=>s.date===parts[0]&&lessonStatusKey(parts[0],s)===key);
       if(slot)record=state.lessonRecords[key]=lessonRecord(parts[0],slot);
+      else {const old=state.logs.find(l=>l.autoKey===key);if(old)record=state.lessonRecords[key]={date:old.date,planStart:old.planStart,minutes:old.minutes,subject:old.subject,taskId:old.taskId,title:old.title};}
     }
     if(record)wanted.set(key,record);
   }

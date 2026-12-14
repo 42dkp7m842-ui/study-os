@@ -185,7 +185,7 @@ function roadmap(){
     <p>模試予定：${dates.join('・')}（各240分、学習枠に分割）。</p>
     <p>講義は復習なし。演習の復習は初回の学習記録日（未記録は予定日）から1・3・7・14日後。各15・20・25・30分を同じ科目の枠で確保し、空きが足りない分は次の枠へ送ります。</p></details>`;
 }
-function planSlots(date) {
+function legacyPlanSlots(date) {
   const endWeek=weekStart(date),out=[];
   if(endWeek<weekStart(PLAN_START))return out;
   const entries=subject=>orderedPlanTasks(subject).map(task=>({task,left:Math.max(0,Number(task.minutes)||0)})).filter(e=>e.left);
@@ -264,6 +264,193 @@ function planSlots(date) {
   }
   return out.concat(materialApprovedSlots(date)).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
 }
+
+// v68: past allocations are not consumption. Rebuild the queue from evidence,
+// forecast future dates provisionally, and freeze today's displayed schedule.
+function rolloverEvidence(day){
+ const map=new Map(),all=[];
+ function add(l,manual){
+  if(!l||!l.taskId||l.date>day||!Number.isFinite(Number(l.minutes))||Number(l.minutes)<=0)return;
+  if(!l.planStart){all.push({...l,minutes:Number(l.minutes)});return}
+  const key=JSON.stringify([l.date,l.planStart,l.taskId]),old=map.get(key);
+  if(manual){if(old?.manual){old.minutes+=Number(l.minutes);if(!old.title&&l.title)old.title=l.title}else map.set(key,{...l,minutes:Number(l.minutes),manual:true});}
+  else if(!old)map.set(key,{...l,minutes:Number(l.minutes),manual:false});
+ }
+ for(const l of state.logs||[])if(!l.autoKey)add(l,true);
+ for(const l of state.logs||[])if(l.autoKey)add(l,false);
+ for(const [key,record] of Object.entries(state.lessonRecords||{}))if(state.scheduleStatus?.[key]==='実施済')add(record,false);
+ for(const e of Object.values(state.agendaEdits||{}))if(!e.deleted&&e.status==='実施済'&&e.materialTaskId)add({date:e.date,planStart:e.start,taskId:e.materialTaskId,title:e.name,minutes:e.actual??(mins(e.end)-mins(e.start))},false);
+ return all.concat([...map.values()]);
+}
+function rolloverReviewKey(title){return /^(\d+)日後復習(?:｜|$)/.exec(title||'')?.[1]||''}
+function rolloverOther(title){return /^(?:章別MCQ・誤答の解き直し|全範囲MCQ・初見と誤答の再テスト|主要TBS・解答手順の再現|弱点再演習|総合演習・誤答の最終確認|理論を白紙から再現|テーマ問題・誤答再演習|過去問・時間を計って答案作成|採点・不足した根拠と語句を書き直す|模試\d+｜)/.test(title||'')}
+function rolloverInitial(title){return !rolloverReviewKey(title)&&!rolloverOther(title)}
+function rolloverSignature(day){
+ return JSON.stringify([weekIntervals(day).filter(s=>s.date===day).map(s=>[s.start,s.end,s.subject,s.kind]),dayItems(day).map(e=>[e.id,e.start,e.end,e.category,e.materialTaskId||'']),state.settings.farExam,state.settings.taxExam]);
+}
+function rolloverStored(day){
+ const v=state.rolloverPlans?.[day];
+ if(!v||!Array.isArray(v.rows)||v.rows.length>300||v.rows.some(r=>!r||r.date!==day||typeof r.start!=='string'||typeof r.end!=='string'||typeof r.title!=='string'||typeof r.subject!=='string'||!(mins(r.end)>mins(r.start))))return null;
+ return v;
+}
+function rolloverMinutes(rows,pred){return rows.filter(pred).reduce((n,l)=>n+Math.max(0,Number(l.minutes)||0),0)}
+function rolloverMatched(evidence,row){return rolloverMinutes(evidence,l=>l.date===row.date&&l.taskId===row.id&&l.planStart===row.start)}
+function rolloverState(now,evidence){
+ const queues={},reviews={FAR:[],国徴:[]},enrolled=new Set(),first=new Map();
+ const tasks=new Map(state.tasks.map(t=>[t.id,t]));
+ const addReview=(task,day)=>{
+  if(!task||!reviews[task.subject]||task.materialImport||!needsTaskReview(task)||enrolled.has(task.id))return;
+  enrolled.add(task.id);
+  const cycle=task.subject==='国徴'&&task.kind==='problem'?[[1,5],[3,10],[7,10],[14,15]]:reviewCycle;
+  for(const [gap,budget] of cycle){
+   const left=Math.max(0,budget-rolloverMinutes(evidence,l=>l.taskId===task.id&&rolloverReviewKey(l.title)===String(gap)));
+   if(left)reviews[task.subject].push({task,left,due:shift(day,gap),label:gap+'日後復習'});
+  }
+  reviews[task.subject].sort((a,b)=>a.due.localeCompare(b.due));
+ };
+ for(const l of evidence)if(rolloverInitial(l.title)&&(!first.has(l.taskId)||l.date<first.get(l.taskId)))first.set(l.taskId,l.date);
+ for(const subject of ['FAR','国徴']){
+  const credit=new Map();
+  for(const t of state.tasks.filter(x=>x.subject===subject&&!x.materialImport)){
+   credit.set(t.id,t.status==='done'?Infinity:rolloverMinutes(evidence,l=>l.taskId===t.id&&rolloverInitial(l.title)));
+   if(first.has(t.id))addReview(t,first.get(t.id));
+   else if(t.status==='review'&&needsTaskReview(t)&&t.due)addReview(t,shift(t.due,-3));
+  }
+  queues[subject]=orderedPlanTasks(subject).flatMap(task=>{
+   const total=Math.max(0,Number(task.minutes)||0),done=Math.min(total,credit.get(task.id)||0);
+   credit.set(task.id,(credit.get(task.id)||0)-done);
+   return total>done?[{task,left:total-done}]:[];
+  });
+ }
+ const mock=mockDays().map((due,i)=>({due,left:Math.max(0,240-rolloverMinutes(evidence,l=>l.taskId==='mock-'+due)),label:'模試'+(i+1)+'｜時間を計って総合演習',id:'mock-'+due}));
+ const papers=taxPapers().map(x=>({...x,left:Math.max(0,x.left-rolloverMinutes(evidence,l=>l.taskId===x.task.id&&(l.title||'').startsWith(x.label)))}));
+ const generic=[];
+ // Only carry already-approved additional study, never auto-schedule an unapproved library.
+ const approved=Object.values(state.agendaEdits||{}).filter(e=>!e.deleted&&e.materialTaskId&&e.category==='教材学習');
+ for(const id of new Set(approved.filter(e=>e.date<now).map(e=>e.materialTaskId))){
+  const task=tasks.get(id);if(!task||task.status==='done')continue;
+  const prior=approved.filter(e=>e.materialTaskId===id&&e.date<now);
+  const missed=prior.reduce((n,e)=>n+Math.max(0,mins(e.end)-mins(e.start)-(e.status==='実施済'?mins(e.end)-mins(e.start):rolloverMinutes(evidence,l=>l.date===e.date&&l.taskId===id&&l.planStart===e.start))),0);
+  const carried=rolloverMinutes(evidence,l=>l.taskId===id&&(l.title||'').startsWith('繰越｜'));
+  const future=approved.filter(e=>e.materialTaskId===id&&e.date>=now&&e.status!=='実施済').reduce((n,e)=>n+Math.max(0,mins(e.end)-mins(e.start)-rolloverMatched(evidence,{date:e.date,id,start:e.start})),0);
+  const remaining=Math.max(0,(Number(task.minutes)||0)-rolloverMinutes(evidence,l=>l.taskId===id)-future);
+  const left=Math.min(Math.max(0,missed-carried),remaining);
+  if(left)generic.push({task,left});
+ }
+ return {queues,reviews,addReview,mock,papers,generic,tasks};
+}
+function rolloverTake(entries,id,amount,accept=()=>true){
+ for(const e of entries){if(amount<=0)break;if((e.task?.id||e.id)!==id||!accept(e))continue;const n=Math.min(amount,e.left);e.left-=n;amount-=n}
+}
+function rolloverForecast(model,row,evidence,clock){
+ // Completed and elapsed rows are already reflected in the evidence; only project
+ // the still-available, not-yet-recorded portion of today's plan.
+ if(mins(row.end)<=clock||state.scheduleStatus?.[lessonStatusKey(row.date,row)]==='未実施')return;
+ const n=Math.max(0,mins(row.end)-mins(row.start)-rolloverMatched(evidence,row));
+ if(!n)return;
+ const {queues,reviews,mock,papers,generic,tasks,addReview}=model;
+ if((row.title||'').startsWith('繰越｜')){rolloverTake(generic,row.id,n);return}
+ const gap=rolloverReviewKey(row.title);
+ if(gap){rolloverTake(reviews[row.subject]||[],row.id,n,e=>e.label===gap+'日後復習');return}
+ if(row.id?.startsWith('mock-')){rolloverTake(mock,row.id,n);return}
+ if(row.subject==='国徴'&&rolloverOther(row.title)){rolloverTake(papers,row.id,n,e=>(row.title||'').startsWith(e.label));return}
+ if(!rolloverInitial(row.title))return;
+ if(queues[row.subject]){rolloverTake(queues[row.subject],row.id,n);addReview(tasks.get(row.id),row.date)}
+}
+function rolloverDrill(day,subject,model,rotations){
+ let kind=day>='2027-03-01'?'tbs':'mcq',label=day>='2027-02-01'?'全範囲MCQ・初見と誤答の再テスト':'章別MCQ・誤答の解き直し';
+ if(day>='2027-03-01')label='主要TBS・解答手順の再現';
+ if(day>='2027-03-15'){kind=dow(day)%2?'mcq':'tbs';label=day>='2027-04-01'?'総合演習・誤答の最終確認':'弱点再演習'}
+ if(subject==='国徴'){kind=dow(day)%2?'problem':'theory';label=kind==='theory'?'理論を白紙から再現':'テーマ問題・誤答再演習'}
+ let pool=state.tasks.filter(t=>t.subject===subject&&!t.materialImport&&t.kind===kind&&materialAllowedOn(t,day));
+ if(subject==='FAR'&&day>='2027-03-15'){
+  const scores=new Map();for(const l of state.logs)if(l.date<day&&l.accuracy!=null){const old=scores.get(l.taskId);if(!old||l.date>=old.date)scores.set(l.taskId,l)}
+  const weak=pool.filter(t=>scores.has(t.id)&&Number(scores.get(t.id).accuracy)<80);if(weak.length)pool=weak;
+ }
+ if(!pool.length)return null;
+ const key=subject+label+kind,i=rotations.get(key)||0;rotations.set(key,i+1);
+ return {task:pool[i%pool.length],label,left:60,drill:true};
+}
+function rolloverAllocateDay(day,intervals,model,locked,clock,rotations){
+ const out=locked.slice();
+ const occupied=locked.map(r=>[mins(r.start),mins(r.end)]);
+ for(const slot of intervals){
+  if(slot.subject==='FAR'&&day>=state.settings.farExam||slot.subject==='国徴'&&day>=taxEnd())continue;
+  const q=model.queues[slot.subject],r=model.reviews[slot.subject];if(!q||!r)continue;
+  for(const [a,b] of gaps(occupied,Math.max(slot.start,clock),slot.end)){
+   let cursor=a;
+   while(cursor<b){
+    const sim=(slot.subject==='FAR'?model.mock:model.papers).find(x=>x.left>0&&x.due<=day&&(slot.subject!=='FAR'||day>=FAR_TBS_START));
+    const review=r.find(x=>x.left>0&&x.due<=day&&materialAllowedOn(x.task,day)),next=q.find(x=>x.left>0&&materialAllowedOn(x.task,day));
+    const entry=sim||review||next||rolloverDrill(day,slot.subject,model,rotations);
+    if(!entry)break;
+    const n=Math.min(entry.left,b-cursor),task=entry.task;if(!(n>0))break;
+    const title=entry.label?(task?entry.label+'｜'+task.name:entry.label):task.name;
+    out.push({...slot,date:day,start:hh(cursor),end:hh(cursor+n),title,id:task?.id||entry.id,repeat:!!entry.label,due:entry.due});
+    entry.left-=n;cursor+=n;
+    if(entry===next)model.addReview(task,day);
+   }
+  }
+ }
+ // Additional subject carryover is fitted only in genuine free time; preserve life,
+ // sleep, existing approved items and the existing fixed FAR/Tax time budget.
+ if(model.generic.some(x=>x.left>0)&&typeOf(day)!=='off'&&!(dow(day)===0&&state.settings.sundayProtected)){
+  const used=dayItems(day).map(e=>[mins(e.start),mins(e.end)]).concat(out.map(e=>[mins(e.start),mins(e.end)]));
+  for(const [a,b] of gaps(used,Math.max(360,clock),1380)){
+   let t=a+10,end=b-10;
+   while(end-t>=10){
+    const x=model.generic.find(x=>x.left>0&&materialAllowedOn(x.task,day));if(!x)break;
+    const n=Math.min(50,x.left,end-t);
+    out.push({date:day,start:hh(t),end:hh(t+n),subject:x.task.subject,title:'繰越｜'+x.task.name,id:x.task.id,kind:'material',repeat:false,carryover:true});
+    x.left-=n;t+=n+10;
+   }
+  }
+ }
+ return out.sort((a,b)=>a.start.localeCompare(b.start));
+}
+function planSlots(date){
+ const now=today(),end=weekStart(date),first=weekStart(now),legacy=end<=first?legacyPlanSlots(date):[];
+ if(end<first){
+  const rows=legacy.filter(r=>!rolloverStored(r.date)||r.materialItem);
+  for(const day of weekDays(date)){const stored=rolloverStored(day);if(stored)rows.push(...stored.rows)}
+  return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+ }
+ const evidence=rolloverEvidence(now),model=rolloverState(now,evidence),rotations=new Map(),out=[];
+ const clockDate=new Date(),clock=clockDate.getHours()*60+clockDate.getMinutes();
+ const oldToday=rolloverStored(now),signature=rolloverSignature(now);
+ const prior=oldToday?.rows||legacyPlanSlots(now).filter(r=>r.date===now&&!r.materialItem);
+ const locked=prior.filter(r=>mins(r.start)<clock||rolloverMatched(evidence,r)>0||state.scheduleStatus?.[lessonStatusKey(now,r)]==='実施済');
+ if(end===first){
+  const past=legacy.filter(r=>r.date<now&&!rolloverStored(r.date)&&!r.materialItem);
+  out.push(...past);
+  for(const day of weekDays(date).filter(d=>d<now)){const stored=rolloverStored(day);if(stored)out.push(...stored.rows)}
+ }
+ for(let week=first;week<=end;week=shift(week,7)){
+  const intervals=weekIntervals(week);
+  for(const day of weekDays(week).filter(d=>d>=now)){
+   let rows;
+   if(day===now&&oldToday?.signature===signature){
+    rows=oldToday.rows;
+    for(const row of rows)rolloverForecast(model,row,evidence,clock);
+   }else{
+    const keep=day===now?locked:[];
+    // A still-active old block is retained; only forecast its unrecorded remainder.
+    for(const row of keep)rolloverForecast(model,row,evidence,clock);
+    rows=rolloverAllocateDay(day,intervals.filter(x=>x.date===day),model,keep,day===now?clock:0,rotations);
+   }
+   if(week===end)out.push(...rows);
+  }
+ }
+ return out.concat(materialApprovedSlots(date)).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+}
+function captureRolloverPlan(day,rows){
+ if(day!==today())return false;
+ const record={signature:rolloverSignature(day),rows:rows.filter(r=>!r.materialItem).map(r=>({...r}))};
+ if(JSON.stringify(state.rolloverPlans?.[day])===JSON.stringify(record))return false;
+ state.rolloverPlans??={};state.rolloverPlans[day]=record;
+ return true;
+}
+
 function refreshApp(){
   const url=new URL(location.href);
   url.searchParams.set('update',Date.now());
