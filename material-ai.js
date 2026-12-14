@@ -27,7 +27,8 @@ function aiDecode(text,subject,existing){
    if(x.subject!=null&&materialKey(x.subject)!==subject)throw Error('異なる科目は登録できません');
    const name=aiText(x.name,'教材名',200,true),kind=x.kind;
    if(!Object.hasOwn(materialKinds,kind))throw Error('教材種別が不正です');
-   const status=x.status??'todo';if(!Object.hasOwn(AI_STATUS,status))throw Error('実施状況が不正です');
+   const rawStatus=x.status??'todo';if(!Object.hasOwn(AI_STATUS,rawStatus))throw Error('実施状況が不正です');
+   const status=kind==='lecture'&&rawStatus==='review'?'done':rawStatus;
    const raw=aiNumber(x.lectureMinutes,'元の講義時間',1,6000,true),speed=aiNumber(x.playbackSpeed,'再生速度',.5,3,true,false),problems=aiNumber(x.problemCount,'問題数',1,100000,true);
    if((raw!==null||speed!==null)&&kind!=='lecture')throw Error('講義時間・再生速度は講義だけに設定してください');
    if(speed!==null&&raw===null)throw Error('再生速度には元の講義時間が必要です');
@@ -46,7 +47,7 @@ function aiPrompt(subject){
  '添付した目次・講義一覧・問題集などから、MANAGEMENT & CO.の教材一括登録用JSONを作成してください。',
  '資格：'+group+'、科目：'+title+'（subjectは必ず '+subject+'）。',
  '資料に記載されている教材名・講義回数・章・問題番号を正確に抽出し、講義ごとまたは無理なく分割できる演習単位で1件ずつ登録してください。読めない箇所や資料にない問題数・名称は捏造しないでください。',
- '時間は分単位。講義は元の時間と希望再生速度を指定（既定の例 '+speed+'倍、本人の指示を優先）。元の時間不明なら見積minutesを入力。演習時間は問題数と難易度で推定し、推定ならestimated:true。問題数不明はnull。実際の学習済み状況は私が明示した場合のみ反映し、それ以外はtodo。正答率や学習履歴は作らないでください。',
+ '時間は分単位。講義は元の時間と希望再生速度を指定（既定の例 '+speed+'倍、本人の指示を優先）。元の時間不明なら見積minutesを入力。演習時間は問題数と難易度で推定し、推定ならestimated:true。問題数不明はnull。実際の学習済み状況は私が明示した場合のみ反映し、それ以外はtodo。講義は視聴済みならdone、復習待ちreviewにはしない。演習の復習は従来どおり。正答率や学習履歴は作らないでください。',
  'kindは '+Object.keys(materialKinds).join(', ')+' のいずれか、statusはtodo/active/review/done。milestoneはYYYY-MM-DDまたは空文字。最大400件。教材本文やPDF画像は出力せず、管理用メタデータだけ。既存教材を削除・置換しないでください。',
  'JSONコードブロック1個だけ返してください。形式例（内容は架空例なので資料に置き換える）：',
  JSON.stringify({schema:AI_MATERIAL_SCHEMA,subject,materials:[{name:'第1回 講義',kind:'lecture',path:'第1章',source:'教材名・版・ページ',minutes:75,lectureMinutes:150,playbackSpeed:speed,problemCount:null,estimated:true,status:'todo',milestone:''}]},null,2)

@@ -1,6 +1,17 @@
 const PLAN_START='2026-11-22';
 const FIRST_DAY=[['08:00','09:15','FAR','required'],['09:30','10:05','国徴','required']];
+// Lecture viewing is input; automatic spaced review is reserved for output practice.
+const LECTURE_REVIEW_END='2026-12-14';
+function needsTaskReview(task){return task?.kind!=='lecture'}
+function normalizeLectureReview(data){
+ for(const t of data.tasks||[])if(!needsTaskReview(t)){
+  if(t.status==='review')t.status='done';
+  if(t.due)t.due='';
+ }
+ return data;
+}
 function migratePlan(data) {
+  normalizeLectureReview(data);
   if(!data.settings.taxDateMigrated){
     if(data.settings.taxExam==='2027-08-01')data.settings.taxExam='';
     data.settings.taxDateMigrated=true;
@@ -180,7 +191,7 @@ function planSlots(date) {
     if(log.date>=PLAN_START && (!firstLog.has(log.taskId)||log.date<firstLog.get(log.taskId)))firstLog.set(log.taskId,log.date);
   }
   function enroll(task,day){
-    if(seen.has(task.id))return;
+    if(seen.has(task.id)||(!needsTaskReview(task)&&day>=LECTURE_REVIEW_END))return;
     seen.add(task.id);
     const base=firstLog.get(task.id)||day;
     const cycle=task.subject==='国徴'&&task.kind==='problem'?[[1,5],[3,10],[7,10],[14,15]]:reviewCycle;
@@ -227,8 +238,10 @@ function planSlots(date) {
       let cursor=slot.start;
       while(cursor<slot.end){
         const simulation=(slot.subject==='FAR'?mock:papers).find(m=>m.due<=slot.date&&m.left);
+        // Replay historical slots unchanged; from the policy date, discard all pending lecture repeats.
+        if(slot.date>=LECTURE_REVIEW_END){for(let i=due.length-1;i>=0;i--)if(!needsTaskReview(due[i].task))due.splice(i,1);}
         const review=due[0]?.due<=slot.date?due[0]:null;
-        // Keep the opening lecture on Monday morning; its review can use the evening block.
+        // Keep the historical opening lecture on Monday morning unchanged.
         const defer=slot.date==='2026-11-23'&&slot.start<720&&slot.subject==='FAR';
         const entry=simulation||(!defer&&review)||queue[0]||drill(slot.date,slot.subject);
         const task=entry.task;
