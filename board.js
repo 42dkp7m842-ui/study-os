@@ -14,7 +14,7 @@ const Board=(()=>{
  }
  function booking(date){
   if(date<'2026-12-12'||![5,6].includes(dow(date)))return [];
-  const fri=dow(date)===5,start=fri?(date>=combinedEveningStart?'22:15':'22:30'):week(date).meetingTime||'06:00';
+  const fri=dow(date)===5,start=fri?(date>=combinedEveningStart?'22:15':'22:30'):(weekendAway(date)?'18:00':week(date).meetingTime||'06:00');
   return [{id:date+'/management',board:true,date,origin:date,start,end:hh(mins(start)+(fri?15:60)),category:'経営',fixed:true,name:fri?'週次仮締め・会議準備':kinds.slice(0,levels(date)+1).join('・')+'経営会議'}];
  }
  function stats(w){
@@ -43,7 +43,7 @@ const Board=(()=>{
   const d=today(),r=week(d),a=day(d),i=Math.max(0,modes.indexOf(a.mode)),s=stats(weekStart(d));
   const action=a.action||r.instruction||next?.title||'明日の教材を1つ準備する';
   const steps=['時間割の順に実行', '最優先の1件を25分', '教材を開き5分だけ着手','未実施を確認し、予備枠へ振替後に15分再開'];
-  const rest=dow(d)===0&&a.mode==null;
+  const rest=dow(d)===0&&!weekendLearning(d)&&a.mode==null;
   return `<section class="mc card"><div class="mc-row"><strong>業務指示書</strong><select aria-label="本日の稼働" onchange="Board.setDay('mode',+this.value)">${rest?'<option selected disabled>休息日</option>':''}${modes.map((x,j)=>`<option value="${j}" ${!rest&&i===j?'selected':''}>${x}</option>`).join('')}</select></div>
   <p>${rest?'プライベートを優先。緊急時だけ稼働を選択。':esc(action)+(next&&action!==next.title?'<br><small>集中対象　'+esc(next.title)+'</small>':'')+'<br><small>'+steps[i]+'</small>'}</p>
   <progress aria-label="週予算に対する実績" max="${s.budget||1}" value="${s.actual}"></progress>
