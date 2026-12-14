@@ -90,9 +90,11 @@ function baseDay(date){
     add('weekend-return','19:00','20:00','移動','帰宅・移動');
   }
   if(weekendLearning(date)){
-    add('weekend-lunch','11:45','12:30','食事','昼食・休憩');
-    add('weekend-break-am','09:30','09:45','休憩','休憩');
-    add('weekend-break-pm','14:45','15:00','休憩','休憩');
+    const shiftMinutes=saturdayAway(date)?30:0;
+    const time=s=>hh(mins(s)+shiftMinutes);
+    add('weekend-lunch',time('11:45'),time('12:30'),'食事','昼食・休憩');
+    add('weekend-break-am',time('09:30'),time('09:45'),'休憩','休憩');
+    add('weekend-break-pm',time('14:45'),time('15:00'),'休憩','休憩');
   }
   if(office||type==='remote')add('work','09:00','18:00','仕事');
   if(office&&date>='2026-11-30'){
@@ -104,7 +106,7 @@ function baseDay(date){
     add('evening-routine',start,hh(mins(start)+60),'食事','入浴 → 夕食・家事');
   }
   if(date>=accountingStart&&type!=='off'&&(dow(date)!==0||weekendLearning(date))){
-    const start=weekendAway(date)?'17:00':type==='remote'?'08:30':'07:00';
+    const start=saturdayAway(date)?'17:30':weekendAway(date)?'17:00':type==='remote'?'08:30':'07:00';
     add('bookkeeping',start,hh(mins(start)+20),'簿記論','スタディング｜簿記論の個別問題 2問');
   }
   const counts={};
@@ -212,7 +214,7 @@ function storedDayItems(date){
       const standard=baseDay(date).find(x=>x.id===e.id);
       if(standard)return {...e,start:standard.start,end:standard.end,name:standard.name,category:standard.category};
     }
-    if(weekendLearning(date)&&date>=today()&&[date+'/sport',date+'/bookkeeping',date+'/weekend-prep-travel',date+'/weekend-return',date+'/weekend-lunch'].includes(e.id)&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')){
+    if(weekendLearning(date)&&date>=today()&&[date+'/sport',date+'/bookkeeping',date+'/weekend-prep-travel',date+'/weekend-return',date+'/weekend-lunch',date+'/weekend-break-am',date+'/weekend-break-pm'].includes(e.id)&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')){
       const standard=baseDay(date).find(x=>x.id===e.id);
       if(standard)return {...e,start:standard.start,end:standard.end,name:standard.name};
     }
