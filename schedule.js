@@ -1,8 +1,24 @@
-const dayLabels={start:'学習開始日',office:'出社',remote:'リモート',saturday:'土曜学習',holiday:'祝日',off:'学習なし',sunday:'日曜予備'};
-Object.assign(dayLabels,{sundayStudy:'日曜学習',other:'その他'});
+const dayLabels={start:'学習開始日',office:'出社',remote:'リモート',saturday:'土日学習（自宅）',weekendAway:'土日学習（外出）',holiday:'祝日',off:'学習なし',sunday:'日曜予備'};
+Object.assign(dayLabels,{sundayStudy:'土日学習（自宅）',other:'その他'});
+function dayTypeChoices(date){return Object.entries(dayLabels).filter(([key])=>(key!=='start'||date===PLAN_START)&&(key!=='sundayStudy'||typeOf(date)==='sundayStudy')&&(key!=='saturday'||typeOf(date)!=='sundayStudy'))}
+function weekendTypePanel(date){
+ if(![0,6].includes(dow(date))||date<weekendPatternStart)return '';
+ return '<div class="card" style="margin:8px 0"><label>土日の日程 · '+esc(date.slice(5))+'<select aria-label="土日の学習場所" onchange="changeDayType(this.value,\''+date+'\')">'+dayTypeChoices(date).map(([key,label])=>'<option value="'+key+'" '+(key===typeOf(date)?'selected':'')+'>'+label+'</option>').join('')+'</select></label><small>外出：06:00〜07:30 準備・移動／19:00〜20:00 帰宅。空き時間は予備枠にします。</small></div>';
+}
 function blocks(date){return studyBlocks(date);}
 function movementPanel(date){return '<details class="move-panel"><summary>利用可能な学習枠を登録</summary>'+availableTimePanel(date)+'</details>';}
-function changeDayType(type,date=selected){mutate(()=>{state.days[date]??={};state.days[date].type=type;});}
+function changeDayType(type,date=selected){
+ if(type===typeOf(date))return;
+ if(type==='weekendAway'){
+  if(date<weekendPatternStart||date<today()||![0,6].includes(dow(date))){alert('外出学習は今日以降の土日で設定してください。');render();return;}
+  const travel=[['06:00','07:30'],['19:00','20:00']];
+  const overlaps=(s,e)=>travel.some(([a,b])=>s<b&&e>a);
+  const conflict=storedDayItems(date).find(e=>!e.autoRest&&!e.board&&!e.nightly&&!e.missed&&(e.custom||e.manual||e.legacy||e.actual||['実施済','一部実施'].includes(e.status))&&overlaps(e.start,e.end));
+  const logged=(state.logs||[]).find(l=>l.date===date&&l.planStart&&Number(l.minutes)>0&&overlaps(l.planStart,hh(Math.min(1440,mins(l.planStart)+Number(l.minutes)))));
+  if(conflict||logged){alert('移動時間に手動予定・実績が重なっています。既存の記録を守るため、先に予定を調整してください。');render();return;}
+ }
+ mutate(()=>{state.days[date]??={};state.days[date].type=type;});
+}
 function availableTimes(date) {
   return state.days[date]?.availableTimes || [];
 }
