@@ -263,7 +263,10 @@ function legacyPlanSlots(date) {
       }
     }
   }
-  return out.concat(materialApprovedSlots(date)).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+  const approved=materialApprovedSlots(date);
+ const oldHybrid=(oldToday?.rows||[]).filter(r=>r.hybridPlan&&weekStart(r.date)===end&&rolloverMatched(evidence,r)>0&&rolloverValidRows(r.date,[r]));
+ const preserved=out.concat(oldHybrid);
+ return preserved.concat(approved,hybridSlotsForWeek(end,preserved,approved,now,clock)).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
 }
 
 // v68: past allocations are not consumption. Rebuild the queue from evidence,
@@ -287,7 +290,7 @@ function rolloverReviewKey(title){return /^(\d+)日後復習(?:｜|$)/.exec(titl
 function rolloverOther(title){return /^(?:章別MCQ・誤答の解き直し|全範囲MCQ・初見と誤答の再テスト|主要TBS・解答手順の再現|弱点再演習|総合演習・誤答の最終確認|理論を白紙から再現|テーマ問題・誤答再演習|過去問・時間を計って答案作成|採点・不足した根拠と語句を書き直す|模試\d+｜)/.test(title||'')}
 function rolloverInitial(title){return !rolloverReviewKey(title)&&!rolloverOther(title)}
 function rolloverSignature(day){
- return JSON.stringify(['v71-clean-slots',weekIntervals(day).filter(s=>s.date===day).map(s=>[s.start,s.end,s.subject,s.kind]),dayItems(day).map(e=>[e.id,e.start,e.end,e.category,e.materialTaskId||'']),state.settings.farExam,state.settings.taxExam]);
+ return JSON.stringify(['v73-hybrid',weekIntervals(day).filter(s=>s.date===day).map(s=>[s.start,s.end,s.subject,s.kind]),dayItems(day).map(e=>[e.id,e.start,e.end,e.category,e.materialTaskId||'']),state.settings.farExam,state.settings.taxExam,state.settings.examDates?.REG,state.settings.examDates?.TCP]);
 }
 function rolloverStored(day){
  const v=state.rolloverPlans?.[day];
@@ -428,7 +431,7 @@ function planSlots(date){
  const evidence=rolloverEvidence(now),model=rolloverState(now,evidence),rotations=new Map(),out=[];
  const clockDate=new Date(),clock=clockDate.getHours()*60+clockDate.getMinutes();
  const oldToday=rolloverStored(now),signature=rolloverSignature(now);
- const prior=oldToday?.rows||legacyPlanSlots(now).filter(r=>r.date===now&&!r.materialItem);
+ const prior=(oldToday?.rows||legacyPlanSlots(now).filter(r=>r.date===now&&!r.materialItem)).filter(r=>!r.hybridPlan);
  const validToday=weekIntervals(now).filter(s=>s.date===now),fixed=fixedParts(now),locked=[];
  // Do not carry stale time blocks into a new fixed timetable. Recorded study remains in logs.
  for(const r of prior.slice().sort((a,b)=>a.start.localeCompare(b.start))){
@@ -449,7 +452,7 @@ function planSlots(date){
   for(const day of weekDays(week).filter(d=>d>=now)){
    let rows;
    if(day===now&&oldToday?.signature===signature&&rolloverValidRows(day,oldToday.rows)){
-    rows=oldToday.rows;
+    rows=oldToday.rows.filter(r=>!r.hybridPlan);
     for(const row of rows)rolloverForecast(model,row,evidence,clock);
    }else{
     const keep=day===now?locked:[];

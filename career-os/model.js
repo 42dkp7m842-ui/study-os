@@ -421,6 +421,20 @@ export function valid(s) {
   }
   if (new Set(s.monthly.map(r=>r.title)).size !== s.monthly.length) fail("この月は登録済みです");
   migrateTcpJuly(s);
+  if(!s.hybridMarch2027Migrated){
+    for(const [subject,date] of [['REG','2027-06-27'],['TCP','2027-07-25']]){
+      const match=new RegExp('\\b'+subject+'\\b','i');
+      for(const r of [...s.road,...s.qual])if(match.test(r.title||'')&&!/\b(?:FAR|AUD|BAR|ISC)\b/i.test(r.title||'')&&!(/REG/i.test(r.title)&&/TCP/i.test(r.title))&&!/全科目|全４科目|全4科目/.test(r.title||'')&&!r.actual&&!['達成','合格','充足','登録済','認定済','取得済'].includes(r.status)){
+        const previousPlan=r.plan;r.plan=date;if(s.road.includes(r))r.fixed='固定';
+        if(typeof r.notes==='string'&&/^2027-\d{2}-\d{2}$/.test(previousPlan||''))r.notes=r.notes.split(previousPlan).join(date);
+      }
+    }
+    if(s.road.length&&!s.road.some(r=>/REG.*TCP.*(?:先行|受講開始)/i.test(r.title))){
+      s.road.push({id:'hybrid-march-2027',title:'REG・TCP Hybrid先行受講開始（条件付き）',plan:'2027-03-01',status:'未着手',fixed:'固定',period:'マイルストーン',notes:'FAR週21時間、講義完了、MCQ全範囲初回、ランダムMCQ75%以上、主要TBS演習を確認。週最大3時間。FAR直前週は中断。'});
+    }
+    s.hybridMarch2027Migrated=true;
+    if(s.road.length||s.qual.length)s.history.push('2026-12-14 REG・TCP先行受講3月1日、REG6月27日、TCP7月25日（仮）');
+  }
   recalc(s.road);
   return s;
 }

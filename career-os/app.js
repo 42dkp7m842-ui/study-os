@@ -7,7 +7,7 @@ import {
   score,
   business,
   payroll,
-} from "./model.js?v=11";
+} from "./model.js?v=12";
 
 const key = "career-os.data.v1",
   draftKey = "career-os.edit.v1",
@@ -1011,8 +1011,8 @@ window.addEventListener("storage", (e) => {
 if(raw&&!broken){
  try{
   const prev=JSON.parse(raw);
-  if(!prev.tcpJuly2027Migrated&&!store.getItem(draftKey)&&store.getItem(key)===raw){
-   store.setItem(key+'-before-tcp-july-2027',raw);
+  if((!prev.tcpJuly2027Migrated||!prev.hybridMarch2027Migrated)&&!store.getItem(draftKey)&&store.getItem(key)===raw){
+   store.setItem(key+'-before-hybrid-march-2027',raw);
    const updated=JSON.stringify(data);store.setItem(key,updated);raw=updated;
   }
  }catch(e){console.warn("TCP date migration not persisted",e)}
