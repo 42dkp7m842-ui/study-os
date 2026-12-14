@@ -70,13 +70,15 @@ const exerciseCategory=d=>['','有酸素運動','筋トレ','有酸素運動',''
 const studyCategory=c=>['FAR','国徴','学習予備'].includes(c);
 const exercise=c=>c==='筋トレ'||c==='有酸素運動';
 const cardioShortenStart='2026-11-30';
+const strengthHourStart='2026-12-14';
+function standardSportMinutes(sport,date){return sport==='有酸素運動'&&date>=cardioShortenStart?30:sport==='筋トレ'&&date>=strengthHourStart?60:90}
 function baseDay(date){
   const type=typeOf(date),office=type==='office',sport=exerciseCategory(date);
   const list=[];
   function add(key,start,end,category,name=category){list.push({id:date+'/'+key,date,origin:date,start,end,name,category,fixed:true});}
   if(sport){
-    const short=sport==='有酸素運動'&&date>=cardioShortenStart;
-    add('sport',office?'21:00':'20:00',office?(short?'21:30':'22:30'):(short?'20:30':'21:30'),sport);
+    const start=office?'21:00':'20:00';
+    add('sport',start,hh(mins(start)+standardSportMinutes(sport,date)),sport);
   }
   add('bath',office&&sport?'22:30':'22:00',office&&sport?'23:00':'22:30','入浴','お風呂');
   add('wake','00:00','06:00','睡眠'); add('bed','23:00','24:00','睡眠');
@@ -163,6 +165,10 @@ function storedDayItems(date){
       const office=typeOf(date)==='office';
       if(e.start===(office?'21:00':'20:00')&&(office?['22:00','22:30']:['21:00','21:30']).includes(e.end))return {...e,end:office?'21:30':'20:30'};
     }
+    if(date>=strengthHourStart&&date>=today()&&e.category==='筋トレ'&&e.id===date+'/sport'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')){
+      const office=typeOf(date)==='office';
+      if(e.start===(office?'21:00':'20:00')&&mins(e.end)-mins(e.start)===90)return {...e,end:hh(mins(e.start)+60)};
+    }
     return e;
   })).filter(e=>date<accountingStart||e.category!=='国徴').sort((a,b)=>a.start.localeCompare(b.start));
   return scheduleAutomaticRests(date,Nightly.schedule(date,items));
@@ -205,6 +211,10 @@ function releasedTimes(date){
   if(date>=cardioShortenStart&&date>=today()&&exerciseCategory(date)==='有酸素運動'){
     const office=typeOf(date)==='office';
     released.push({start:office?'21:30':'20:30',end:office?'22:30':'21:30'});
+  }
+  if(date>=strengthHourStart&&date>=today()&&exerciseCategory(date)==='筋トレ'){
+    const office=typeOf(date)==='office';
+    released.push({start:office?'22:00':'21:00',end:office?'22:30':'21:30'});
   }
   return released;
 }
