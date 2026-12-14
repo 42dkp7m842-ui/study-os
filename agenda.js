@@ -73,12 +73,14 @@ const cardioShortenStart='2026-11-30';
 const strengthHourStart='2026-12-14';
 function standardSportMinutes(sport,date){return sport==='有酸素運動'&&date>=cardioShortenStart?30:sport==='筋トレ'&&date>=strengthHourStart?60:90}
 const combinedEveningStart='2026-12-14';
+function cardioBeforeRoutine(date){return date>=combinedEveningStart&&exerciseCategory(date)==='有酸素運動'}
+function standardEveningStart(date){return (typeOf(date)==='office'?1140:1080)+(cardioBeforeRoutine(date)?30:0)}
 function baseDay(date){
   const type=typeOf(date),office=type==='office',sport=exerciseCategory(date);
   const list=[];
   function add(key,start,end,category,name=category){list.push({id:date+'/'+key,date,origin:date,start,end,name,category,fixed:true});}
   if(sport){
-    const start=office?'21:00':'20:00';
+    const start=cardioBeforeRoutine(date)?hh(standardEveningStart(date)-30):office?'21:00':'20:00';
     add('sport',start,hh(mins(start)+standardSportMinutes(sport,date)),sport);
   }
   if(date<combinedEveningStart)add('bath',office&&sport?'22:30':'22:00',office&&sport?'23:00':'22:30','入浴','お風呂');
@@ -89,7 +91,7 @@ function baseDay(date){
     if(date<combinedEveningStart)add('evening-routine','19:00','20:00','食事','夕食・家事');
   }
   if(date>=combinedEveningStart){
-    const start=office?'19:00':'18:00';
+    const start=hh(standardEveningStart(date));
     add('evening-routine',start,hh(mins(start)+60),'食事','入浴 → 夕食・家事');
   }
   if(date>=accountingStart&&type!=='off'&&dow(date)!==0){
@@ -124,9 +126,11 @@ function plannedRestRanges(flexible, protectedStudy, blocked) {
       let flexEnd=t,studyEnd=t;
       while(flexEnd<1440&&minute[flexEnd]===1)flexEnd++;
       while(studyEnd<1440&&minute[studyEnd])studyEnd++;
-      // A short tail may finish naturally instead of forcing a break.
-      if(need>0&&flexEnd-t>=need&&studyEnd-t-need>=5){
-        rests.push([t,t+need]);t+=need;gap=0;streak=0;
+      // Reserve the break even at the end of a 60-minute block. A shorter
+      // final break is allowed when the next fixed activity starts sooner.
+      const duration=Math.min(need,flexEnd-t);
+      if(need>0&&duration>=5){
+        rests.push([t,t+duration]);t+=duration;gap=0;streak=0;
         cycles=goal===15?0:cycles+1;continue;
       }
     }
@@ -139,8 +143,8 @@ function scheduleAutomaticRests(date,items){
   if(date<automaticRestStart||typeOf(date)==='off')return items;
   const span=e=>[mins(e.start),mins(e.end)];
   const cognitive=e=>studyCategory(e.category)||accountingSubjects.includes(e.category);
-  const protectedStudy=items.filter(e=>cognitive(e)&&(!studyCategory(e.category)||e.custom||e.manual||e.legacy||e.actual||e.status&&e.status!=='予定'||state.agendaEdits?.[e.id])).map(span);
-  const flexible=items.filter(e=>studyCategory(e.category)&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')&&!state.agendaEdits?.[e.id]).map(span);
+  const protectedStudy=items.filter(e=>cognitive(e)&&(!studyCategory(e.category)||e.custom||e.manual||e.legacy||e.actual||e.status&&e.status!=='予定')).map(span);
+  const flexible=items.filter(e=>studyCategory(e.category)&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')).map(span);
   const potential=[...(state.days[date]?.availableTimes||[]),...releasedTimes(date)].map(span);
   if(dow(date)===0&&!state.settings.sundayProtected)potential.push([480,660]);
   const blocked=items.filter(e=>!cognitive(e)).map(span);
@@ -155,6 +159,29 @@ function autoRestRow(item){
   return '<div class="auto-rest-row" data-tone="rest"><span><b>'+esc(item.start)+'–'+esc(item.end)+'</b>　休憩'+(item.restPotential?'（予備枠）':'')+'</span><small>'+ (mins(item.end)-mins(item.start))+'分 · スマホを見ずに離席・水分補給</small></div>';
 }
 
+function repairBookkeepingOverlap(date,items){
+  if(date<combinedEveningStart||date<today())return items;
+  const result=items.slice();
+  for(let i=0;i<result.length;i++){
+    const e=result[i];
+    if(e.category!=='簿記論'||e.deleted||e.missed||e.actual||['実施済','一部実施'].includes(e.status))continue;
+    if((state.logs||[]).some(l=>l.date===date&&l.subject==='簿記論'&&l.planStart===e.start&&Number(l.minutes)>0))continue;
+    const occupied=result.filter((x,j)=>j!==i&&!x.missed&&!x.deleted);
+    const start=mins(e.start),end=mins(e.end),duration=end-start;
+    if(!(duration>0)||!occupied.some(x=>!studyCategory(x.category)&&mins(x.start)<end&&mins(x.end)>start))continue;
+    // Prefer a genuinely empty window nearest the old occurrence. Avoid exercise,
+    // meals, study templates, work, sleep and the pre-bed review.
+    const ranges=occupied.map(x=>[mins(x.start),mins(x.end)]).concat([[1350,1380]]);
+    const now=new Date(),floor=date===today()?Math.max(360,Math.ceil((now.getHours()*60+now.getMinutes())/5)*5):360;
+    let candidates=gaps(ranges,floor,1350).filter(([a,b])=>b-a>=duration).map(([a,b])=>Math.max(a,Math.min(start,b-duration)));
+    // If all free time is filled, use an ordinary study window and let its
+    // existing capacity calculation reallocate FAR, never sacrifice sleep.
+    if(!candidates.length)candidates=gaps(occupied.filter(x=>!studyCategory(x.category)||x.custom||x.manual||x.actual).map(x=>[mins(x.start),mins(x.end)]).concat([[1350,1380]]),floor,1350).filter(([a,b])=>b-a>=duration).map(([a,b])=>Math.max(a,Math.min(start,b-duration)));
+    candidates.sort((a,b)=>Math.abs(a-start)-Math.abs(b-start)||a-b);
+    if(candidates.length){const t=candidates[0];result[i]={...e,start:hh(t),end:hh(t+duration),autoAdjusted:true};}
+  }
+  return result.sort((a,b)=>a.start.localeCompare(b.start));
+}
 function storedDayItems(date){
   const edits=state.agendaEdits||{};
   const events=state.events.filter(e=>e.date===date).map(e=>({...e,id:'event/'+e.id,category:e.category||'その他',fixed:true,manual:true}));
@@ -164,7 +191,14 @@ function storedDayItems(date){
     category:'振替元',name:r.name||r.reason||'未実行時間',fixed:true,missed:true
   }));
   const items=[...Board.booking(date),...baseDay(date),...events,...moves,...missed].filter(e=>!edits[e.id]).concat(Object.values(edits).filter(e=>!e.deleted&&e.date===date&&!(date>=combinedEveningStart&&date>=today()&&e.id.startsWith(date+'/study-')&&e.origin===date&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')&&!baseDay(date).some(x=>x.id===e.id))&&!(date>=combinedEveningStart&&date>=today()&&e.id===date+'/bath'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'))).map(e=>{
-    if(date>=combinedEveningStart&&date>=today()&&e.id===date+'/evening-routine'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'))return {...e,name:'入浴 → 夕食・家事'};
+    if(date>=combinedEveningStart&&date>=today()&&e.id===date+'/evening-routine'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')){
+      const standard=baseDay(date).find(x=>x.id===e.id);
+      return {...e,start:standard.start,end:standard.end,name:standard.name};
+    }
+    if(cardioBeforeRoutine(date)&&date>=today()&&e.category==='有酸素運動'&&e.id===date+'/sport'&&e.origin===date&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')){
+      const standard=baseDay(date).find(x=>x.id===e.id);
+      return {...e,start:standard.start,end:standard.end};
+    }
     if(date>=combinedEveningStart&&date>=today()&&e.id.startsWith(date+'/study-')&&e.origin===date&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')){
       const standard=baseDay(date).find(x=>x.id===e.id);
       if(standard)return {...e,start:standard.start,end:standard.end,name:standard.name,category:standard.category};
@@ -186,7 +220,7 @@ function storedDayItems(date){
     const routine=items.find(e=>e.id===date+'/evening-routine'&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'));
     if(routine)routine.name='夕食・家事';
   }
-  return scheduleAutomaticRests(date,Nightly.schedule(date,items));
+  return scheduleAutomaticRests(date,Nightly.schedule(date,repairBookkeepingOverlap(date,items)));
 }
 function dayItems(date){
   const items=storedDayItems(date);
@@ -225,7 +259,7 @@ function releasedTimes(date){
   const released=baseDay(date).filter(e=>exercise(e.category)&&state.agendaEdits?.[e.id]).map(({start,end})=>({start,end}));
   if(date>=cardioShortenStart&&date>=today()&&exerciseCategory(date)==='有酸素運動'){
     const office=typeOf(date)==='office';
-    released.push({start:office?'21:30':'20:30',end:office?'22:30':'21:30'});
+    released.push({start:cardioBeforeRoutine(date)?(office?'21:00':'20:00'):(office?'21:30':'20:30'),end:office?'22:30':'21:30'});
   }
   if(date>=strengthHourStart&&date>=today()&&exerciseCategory(date)==='筋トレ'){
     const office=typeOf(date)==='office';
