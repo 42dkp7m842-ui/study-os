@@ -139,15 +139,15 @@ function weeklyRecovery(cap, sun, sunParts, carry) {
       else priorSunday+=n;
     }
   }
-  for(const day of cap.slice(0,6))availableUsed+=recover(day.date,availableTimeParts(day.date),'available');
-  for(const day of cap.slice(0,6))for(const block of day.slots){
+  for(const day of cap.filter((d,i)=>i<6||weekendLearning(d.date)))availableUsed+=recover(day.date,availableTimeParts(day.date),'available');
+  for(const day of cap.filter((d,i)=>i<6||weekendLearning(d.date)))for(const block of day.slots){
     if(block.kind==='buffer')bufferUsed+=recover(day.date,block.parts,'buffer',180-bufferUsed);
   }
   const occupied=slots.filter(slot=>slot.date===sun&&slot.kind==='available').map(slot=>[slot.start,slot.end]);
   const remainingSun=eligible(sun,sunParts.flatMap(([start,end])=>freeParts(sun,start,end,occupied)));
   let sundayBookkeeping=null, recoveryParts=remainingSun;
   const id=sun+'/bookkeeping';
-  if(sun>=accountingStart && !state.agendaEdits?.[id] && lost.some(b=>b.minutes>0&&sun<(b.subject==='FAR'?state.settings.farExam:taxEnd()))){
+  if(sun>=accountingStart && !weekendLearning(sun) && !state.agendaEdits?.[id] && lost.some(b=>b.minutes>0&&sun<(b.subject==='FAR'?state.settings.farExam:taxEnd()))){
     const total=remainingSun.reduce((n,[a,b])=>n+b-a,0);
     const fit=remainingSun.find(([a,b])=>b-a>=20);
     if(total>20&&fit){
