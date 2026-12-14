@@ -126,7 +126,7 @@ const Board=(()=>{
   ${section('目標・指標・時間予算',form('target',field('goal','経営目標',r.goal)+field('activeTarget','稼働日目標',r.activeTarget??6,'number','required')+field('focusTarget','スマホ隔離セッション目標',r.focusTarget??6,'number','required')+(r.initial==null?field('initial','当初予算（分・保存後固定）',s.initial,'number','required'):'')+field('revised','修正予算（分・空欄で当初に戻す）',r.revised,'number')+field('instruction','今週の業務指示',r.instruction)))}
   <section class="card"><h3>経営会議　${sat}</h3><p>金 22:15–22:30　週次仮締め・準備<br>土 ${time}–${hh(mins(time)+60)}　${b?.name||'経営会議'}</p>
   ${clash.length?'<p role="alert">重複あり　'+esc(clash.join('、'))+'。予定または会議時刻を調整してください。</p>':''}
-  ${form('time',field('meetingTime','この週の土曜開始時刻',time,'time','required max="23:00"'),'時刻を変更')}
+  ${weekendAway(sat)?'<p class="fine">外出学習日は朝の移動を優先して18:00〜19:00に固定します。自宅学習に戻すと従来の会議時刻に戻ります。</p>':form('time',field('meetingTime','この週の土曜開始時刻',time,'time','required max="23:00"'),'時刻を変更')}
   <button class="secondary" onclick="Board.closeWeek()">仮締めを記録</button>${r.snapshot?'<details><summary>仮締め時点の報告</summary><pre>'+esc(r.snapshot)+'</pre></details>':''}
   <label>会議の対象<select onchange="Board.period(+this.value)">${kinds.map((x,i)=>`<option value="${i}" ${i===period?'selected':''}>${x}</option>`).join('')}</select></label><p>${range(w)}</p>
   ${agenda.map(([name,len],i)=>{let t=hh(at);at+=len;return `<label class="mc-step"><input type="checkbox" ${r['step'+period+i]?'checked':''} onchange="Board.tick(${i},this.checked)">${t}　${name}（${len}分）</label>`}).join('')}</section>
