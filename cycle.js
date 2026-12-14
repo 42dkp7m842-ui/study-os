@@ -69,7 +69,7 @@ function tomorrowPrep(){
  <p><b>最初の学習</b><br>${study.length?esc(study[0].start+'　'+study[0].name):'学習予定なし'}</p>
  <p><b>運動</b><br>${sport.length?sport.map(e=>esc(e.start+'　'+e.name)).join('<br>'):'運動予定なし'}</p>
  <label>明日の教材・予想される障害<input value="${esc(state.dayNotes?.[today()]?.next||'')}" onchange="savePrepNote('${today()}',this)"></label>
- <label>明日の日程タイプ<select onchange="changeDayType(this.value,'${date}')">${Object.entries(dayLabels).filter(([key])=>key!=='start'||date===PLAN_START).map(([key,label])=>`<option value="${key}" ${key===type?'selected':''}>${label}</option>`).join('')}</select></label>
+ <label>明日の日程タイプ<select onchange="changeDayType(this.value,'${date}')">${dayTypeChoices(date).map(([key,label])=>`<option value="${key}" ${key===type?'selected':''}>${label}</option>`).join('')}</select></label>
  <h3>明日の予定を編集</h3>${nightRows(date,items,lessons)}
  <div class="actions"><button class="secondary" onclick="editItem('${date}')">明日に予定を追加</button>${state.agendaUndo!=null?'<button class="secondary" onclick="agendaUndo()">直前の予定編集を取消</button>':''}</div>
  <p role="status">${reviewed?'明日の計画を確認済み':confirmed?'予定が変わりました。もう一度確認してください。':'明日の計画は未確認です'}</p>
