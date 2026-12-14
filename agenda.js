@@ -89,7 +89,11 @@ function baseDay(date){
     add('weekend-prep-travel','06:00','07:30','移動','外出準備・移動');
     add('weekend-return','19:00','20:00','移動','帰宅・移動');
   }
-  if(weekendLearning(date))add('weekend-lunch','11:45','12:30','食事','昼食・休憩');
+  if(weekendLearning(date)){
+    add('weekend-lunch','11:45','12:30','食事','昼食・休憩');
+    add('weekend-break-am','09:30','09:45','休憩','休憩');
+    add('weekend-break-pm','14:45','15:00','休憩','休憩');
+  }
   if(office||type==='remote')add('work','09:00','18:00','仕事');
   if(office&&date>='2026-11-30'){
     add('commute-home','18:00','19:00','移動','帰宅・移動');
@@ -195,7 +199,7 @@ function storedDayItems(date){
     id:'missed/'+date+'/'+r.start,date,origin:date,start:r.start,end:r.end,
     category:'振替元',name:r.name||r.reason||'未実行時間',fixed:true,missed:true
   }));
-  const items=[...Board.booking(date),...baseDay(date),...events,...moves,...missed].filter(e=>!edits[e.id]).concat(Object.values(edits).filter(e=>!e.deleted&&e.date===date&&!(date>=combinedEveningStart&&date>=today()&&e.id.startsWith(date+'/study-')&&e.origin===date&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')&&!baseDay(date).some(x=>x.id===e.id))&&!(date>=combinedEveningStart&&date>=today()&&e.id===date+'/bath'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'))).map(e=>{
+  const items=[...Board.booking(date),...baseDay(date),...events,...moves,...missed].filter(e=>!edits[e.id]).concat(Object.values(edits).filter(e=>!e.deleted&&e.date===date&&!(date>=weekendPatternStart&&date>=today()&&e.origin===date&&e.id.startsWith(date+'/weekend-')&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')&&!baseDay(date).some(x=>x.id===e.id))&&!(date>=combinedEveningStart&&date>=today()&&e.id.startsWith(date+'/study-')&&e.origin===date&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')&&!baseDay(date).some(x=>x.id===e.id))&&!(date>=combinedEveningStart&&date>=today()&&e.id===date+'/bath'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'))).map(e=>{
     if(date>=combinedEveningStart&&date>=today()&&e.id===date+'/evening-routine'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')){
       const standard=baseDay(date).find(x=>x.id===e.id);
       return {...e,start:standard.start,end:standard.end,name:standard.name};
