@@ -263,10 +263,7 @@ function legacyPlanSlots(date) {
       }
     }
   }
-  const approved=materialApprovedSlots(date);
- const oldHybrid=(oldToday?.rows||[]).filter(r=>r.hybridPlan&&weekStart(r.date)===end&&rolloverMatched(evidence,r)>0&&rolloverValidRows(r.date,[r]));
- const preserved=out.concat(oldHybrid);
- return preserved.concat(approved,hybridSlotsForWeek(end,preserved,approved,now,clock)).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+  return out.concat(materialApprovedSlots(date)).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
 }
 
 // v68: past allocations are not consumption. Rebuild the queue from evidence,
@@ -463,7 +460,10 @@ function planSlots(date){
    if(week===end)out.push(...rows);
   }
  }
- return out.concat(materialApprovedSlots(date)).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+ const approved=materialApprovedSlots(date);
+ const oldHybrid=(oldToday?.rows||[]).filter(r=>r.hybridPlan&&weekStart(r.date)===end&&rolloverMatched(evidence,r)>0&&rolloverValidRows(r.date,[r]));
+ const preserved=out.concat(oldHybrid);
+ return preserved.concat(approved,hybridSlotsForWeek(end,preserved,approved,now,clock)).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
 }
 function captureRolloverPlan(day,rows){
  if(day!==today())return false;
