@@ -342,6 +342,31 @@ function restoreException(date,i){
   const e=Object.values(state.agendaEdits||{}).filter(e=>e.origin===date&&(e.deleted||e.date!==date))[i];if(!e)return;
   restoreItem(e.id);
 }
+function agendaTimePicker(name,title,allow24){
+  const options=(count,unit)=>'<option value="">選択</option>'+Array.from({length:count},(_,n)=>'<option value="'+String(n).padStart(2,'0')+'">'+String(n).padStart(2,'0')+unit+'</option>').join('');
+  return '<div><span style="display:block;margin-bottom:4px">'+title+'</span><input type="hidden" name="'+name+'"><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px"><select required data-time-hour="'+name+'" aria-label="'+title+'の時">'+options(allow24?25:24,'時')+'</select><select required data-time-minute="'+name+'" aria-label="'+title+'の分">'+options(60,'分')+'</select></div></div>';
+}
+function bindAgendaTimePicker(form,name,allow24){
+  const field=form.elements[name],hour=form.querySelector('[data-time-hour="'+name+'"]'),minute=form.querySelector('[data-time-minute="'+name+'"]');
+  function sync(){
+    minute.disabled=allow24&&hour.value==='24';
+    if(minute.disabled)minute.value='00';
+    field.value=hour.value!==''&&minute.value!==''?hour.value+':'+minute.value:'';
+  }
+  function set(value){
+    const valid=/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value)||(allow24&&value==='24:00');
+    hour.value=valid?value.slice(0,2):'';
+    minute.value=valid?value.slice(3):'';
+    sync();
+  }
+  function changed(){
+    if(hour.value!==''&&minute.value==='')minute.value='00';
+    sync();
+    if(field.value&&typeof field.onchange==='function')field.onchange();
+  }
+  hour.addEventListener('change',changed);minute.addEventListener('change',changed);
+  return set;
+}
 function editItem(date,i,generated){
   const e=generated||(i==null?{id:'manual/'+uid(),origin:date,date,name:'',category:'その他',start:'18:00',end:'19:00',fixed:true,manual:true}:dayItems(date)[i]);
   if(!e)return;
@@ -357,9 +382,11 @@ function editItem(date,i,generated){
   const dialog=document.createElement('dialog');
   dialog.className='agenda-dialog';
   const form=document.createElement('form');dialog.append(form);
-  form.innerHTML='<h3>予定の編集</h3><label>日付<input name="date" required type="date"></label><label>カテゴリー<select name="category">'+categories.map(c=>'<option>'+c+'</option>').join('')+'</select></label><label>予定名<input name="name" maxlength="240"></label><div class="grid"><label>開始<input name="start" required type="time"></label><label>終了（24:00可）<input name="end" required pattern="([01][0-9]|2[0-3]):[0-5][0-9]|24:00"></label></div><label>所要時間（分）<input name="duration" type="number" min="1" max="1440"></label><label>メモ<textarea name="memo"></textarea></label><label><input type="checkbox" name="fixed"> 固定</label><label>実施状況<select name="status"><option>予定</option><option>実施済</option><option>未実施</option></select></label><label>実際の時間（分）<input name="actual" type="number" min="0" max="1440"></label><label>未実施の理由<input name="reason"></label><p class="fine" id="agendaFree"></p><p role="alert" id="agendaWarning"></p><div class="actions"><button>保存</button><button type="button" class="secondary" data-action="close">閉じる</button></div>';
+  form.innerHTML='<h3>予定の編集</h3><label>日付<input name="date" required type="date"></label><label>カテゴリー<select name="category">'+categories.map(c=>'<option>'+c+'</option>').join('')+'</select></label><label>予定名<input name="name" maxlength="240"></label><div class="grid">'+agendaTimePicker('start','開始',false)+agendaTimePicker('end','終了（24:00可）',true)+'</div><label>所要時間（分）<input name="duration" type="number" min="1" max="1440"></label><label>メモ<textarea name="memo"></textarea></label><label><input type="checkbox" name="fixed"> 固定</label><label>実施状況<select name="status"><option>予定</option><option>実施済</option><option>未実施</option></select></label><label>実際の時間（分）<input name="actual" type="number" min="0" max="1440"></label><label>未実施の理由<input name="reason"></label><p class="fine" id="agendaFree"></p><p role="alert" id="agendaWarning"></p><div class="actions"><button>保存</button><button type="button" class="secondary" data-action="close">閉じる</button></div>';
   const f=form.elements;
   for(const k of ['date','name','start','end','category','status','actual','reason','memo'])f[k].value=e[k]??(k==='status'?'予定':'');
+  const setStart=bindAgendaTimePicker(form,'start',false),setEnd=bindAgendaTimePicker(form,'end',true);
+  setStart(e.start);setEnd(e.end);
   if(e.status==='一部実施'){
     f.status.add(new Option('一部実施','一部実施'));f.status.value='一部実施';
   }
@@ -376,13 +403,13 @@ function editItem(date,i,generated){
     for(const [a,b] of choices){
       const pick=document.createElement('button');
       pick.type='button';pick.className='secondary';pick.textContent=hh(a)+'〜'+hh(b);
-      pick.onclick=()=>{f.start.value=hh(a);f.end.value=hh(a+duration);};
+      pick.onclick=()=>{setStart(hh(a));setEnd(hh(a+duration));};
       area.append(' ',pick);
     }
   }
   function adjustEnd(){
     const duration=Number(f.duration.value),end=mins(f.start.value)+duration;
-    f.end.value=Number.isInteger(duration)&&duration>0&&end<=1440?hh(end):'';
+    setEnd(f.start.value&&Number.isInteger(duration)&&duration>0&&end<=1440?hh(end):'');
     hints();
   }
   f.date.onchange=hints;f.start.onchange=adjustEnd;f.duration.onchange=adjustEnd;
@@ -399,7 +426,7 @@ function editItem(date,i,generated){
     const data={...e,date:f.date.value,start:f.start.value,end:f.end.value,category:f.category.value,name:f.name.value.trim()||f.category.value,memo:f.memo.value,status:f.status.value,reason:f.reason.value,fixed:f.fixed.checked};
     if(i==null&&!generated)data.origin=data.date;
     const n=mins(data.end)-mins(data.start);
-    if(n<=0||n!==Number(f.duration.value)){ $('agendaWarning').textContent='開始・終了・所要時間を確認してください。';return;}
+    if(!data.start||!data.end||!Number.isFinite(n)||n<=0||n!==Number(f.duration.value)){ $('agendaWarning').textContent='開始・終了・所要時間を確認してください。';return;}
     data.actual=f.actual.value===''?null:Number(f.actual.value);
     if(exercise(data.category)&&data.status==='実施済'&&data.actual==null){$('agendaWarning').textContent='移動・着替えを除く実際の運動時間を入力してください。';return;}
     const changed=i==null||['start','end','date','category'].some(k=>data[k]!==e[k]);
