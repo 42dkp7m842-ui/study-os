@@ -1,6 +1,6 @@
 const dayLabels={start:'学習開始日',office:'出社',remote:'リモート',saturday:'土日学習（自宅）',weekendAway:'土日学習（外出）',holiday:'祝日',off:'学習なし',sunday:'日曜予備'};
 Object.assign(dayLabels,{sundayStudy:'土日学習（自宅）',other:'その他'});
-function dayTypeChoices(date){return Object.entries(dayLabels).filter(([key])=>(key!=='start'||date===PLAN_START)&&(key!=='sundayStudy'||typeOf(date)==='sundayStudy')&&(key!=='saturday'||typeOf(date)!=='sundayStudy'))}
+function dayTypeChoices(date){return Object.entries(dayLabels).filter(([key])=>(key!=='start'||date===PLAN_START)&&(key!=='weekendAway'||[0,6].includes(dow(date))&&date>=weekendPatternStart||typeOf(date)===key)&&(key!=='sundayStudy'||typeOf(date)==='sundayStudy')&&(key!=='saturday'||typeOf(date)!=='sundayStudy'))}
 function weekendTypePanel(date){
  if(![0,6].includes(dow(date))||date<weekendPatternStart)return '';
  return '<div class="card" style="margin:8px 0"><label>土日の日程 · '+esc(date.slice(5))+'<select aria-label="土日の学習場所" onchange="changeDayType(this.value,\''+date+'\')">'+dayTypeChoices(date).map(([key,label])=>'<option value="'+key+'" '+(key===typeOf(date)?'selected':'')+'>'+label+'</option>').join('')+'</select></label><small>外出：06:00〜07:30 準備・移動／19:00〜20:00 帰宅。空き時間は予備枠にします。</small></div>';
