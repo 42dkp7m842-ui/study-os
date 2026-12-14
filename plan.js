@@ -2,6 +2,9 @@ const PLAN_START='2026-11-22';
 const FIRST_DAY=[['08:00','09:15','FAR','required'],['09:30','10:05','国徴','required']];
 // Lecture viewing is input; automatic spaced review is reserved for output practice.
 const LECTURE_REVIEW_END='2026-12-14';
+const FAR_TBS_START='2027-01-15';
+const FAR_TBS_POLICY_FROM='2026-12-14';
+function materialAllowedOn(task,day){return !(task?.subject==='FAR'&&task.kind==='tbs'&&day>=FAR_TBS_POLICY_FROM&&day<FAR_TBS_START)}
 function needsTaskReview(task){return task?.kind!=='lecture'}
 function normalizeLectureReview(data){
  for(const t of data.tasks||[])if(!needsTaskReview(t)){
@@ -163,7 +166,9 @@ function weekIntervals(date) {
 }
 const reviewCycle=[[1,15],[3,20],[7,25],[14,30]];
 const farPhases=[
-  ['2027-01-01','講義の未消化分を終え、論点別MCQを解き直す'],
+  ['2026-12-14','講義・MCQのみ。TBSの新規演習と復習は1月15日まで保留'],
+  ['2027-01-01','1月14日まで講義・MCQを優先'],
+  ['2027-01-15','MCQとTBSを並行。TBSの復習も開始'],
   ['2027-02-01','全範囲のMCQを一巡し、誤答を再テスト'],
   ['2027-03-01','主要TBSを解き、後半は弱点を再演習'],
   ['2027-04-01','模試・総合演習と誤答の最終確認']
@@ -175,10 +180,10 @@ function mockDays(){
 }
 function roadmap(){
   const dates=mockDays();
-  return `<details class="card"><summary>1月からFAR受験までの計画</summary>
-    ${farPhases.map(([d,title])=>`<p><button class="secondary" onclick="selected='${d}';go('week')">${Number(d.slice(5,7))}月の予定</button>　${title}</p>`).join('')}
+  return `<details class="card"><summary>12月からFAR受験までの計画</summary>
+    ${farPhases.map(([d,title])=>`<p><button class="secondary" onclick="selected='${d}';go('week')">${Number(d.slice(5,7))}月${Number(d.slice(8))}日の週</button>　${title}</p>`).join('')}
     <p>模試予定：${dates.join('・')}（各240分、学習枠に分割）。</p>
-    <p>復習は初回の学習記録日（未記録は予定日）から1・3・7・14日後。各15・20・25・30分を同じ科目の枠で確保し、空きが足りない分は次の枠へ送ります。</p></details>`;
+    <p>講義は復習なし。演習の復習は初回の学習記録日（未記録は予定日）から1・3・7・14日後。各15・20・25・30分を同じ科目の枠で確保し、空きが足りない分は次の枠へ送ります。</p></details>`;
 }
 function planSlots(date) {
   const endWeek=weekStart(date),out=[];
@@ -237,22 +242,23 @@ function planSlots(date) {
       const queue=queues[slot.subject],due=reviews[slot.subject];
       let cursor=slot.start;
       while(cursor<slot.end){
-        const simulation=(slot.subject==='FAR'?mock:papers).find(m=>m.due<=slot.date&&m.left);
+        const simulation=(slot.subject==='FAR'?mock:papers).find(m=>m.due<=slot.date&&m.left&&(slot.subject!=='FAR'||slot.date<FAR_TBS_POLICY_FROM||slot.date>=FAR_TBS_START));
         // Replay historical slots unchanged; from the policy date, discard all pending lecture repeats.
         if(slot.date>=LECTURE_REVIEW_END){for(let i=due.length-1;i>=0;i--)if(!needsTaskReview(due[i].task))due.splice(i,1);}
-        const review=due[0]?.due<=slot.date?due[0]:null;
+        const review=due.find(e=>e.due<=slot.date&&materialAllowedOn(e.task,slot.date))||null;
+        const next=queue.find(e=>materialAllowedOn(e.task,slot.date));
         // Keep the historical opening lecture on Monday morning unchanged.
         const defer=slot.date==='2026-11-23'&&slot.start<720&&slot.subject==='FAR';
-        const entry=simulation||(!defer&&review)||queue[0]||drill(slot.date,slot.subject);
+        const entry=simulation||(!defer&&review)||next||drill(slot.date,slot.subject);
         const task=entry.task;
         const minutes=Math.min(entry.left,slot.end-cursor);
         const title=entry.label?(task?entry.label+'｜'+task.name:entry.label):task.name;
         if(week===endWeek)out.push({...slot,start:hh(cursor),end:hh(cursor+minutes),title,id:task?.id||(simulation?'mock-'+simulation.due:null),repeat:!!entry.label,due:entry.due});
         entry.left-=minutes;cursor+=minutes;
-        if(entry===queue[0]){
+        if(entry===next){
           enroll(task,slot.date);
-          if(!entry.left)queue.shift();
-        }else if(entry===review&&!entry.left)due.shift();
+          if(!entry.left)queue.splice(queue.indexOf(entry),1);
+        }else if(entry===review&&!entry.left)due.splice(due.indexOf(entry),1);
       }
     }
   }

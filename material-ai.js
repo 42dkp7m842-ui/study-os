@@ -121,14 +121,14 @@ function allocateMaterialWeek(queue,days,limit){
   for(const [a,b] of day.free){
    let t=a,cycle=0;
    while(t<b&&used<limit){
-    const x=q.find(x=>x.left>0);if(!x)break;
+    const x=q.find(x=>x.left>0&&materialAllowedOn(x.task,day.date));if(!x)break;
     const n=Math.min(50-cycle,x.left,limit-used,b-t);if(n<1)break;
     rows.push({date:day.date,start:hh(t),end:hh(t+n),taskId:x.task.id,subject:x.task.subject,name:x.task.name,minutes:n});
     t+=n;used+=n;x.left-=n;cycle+=n;
     // Short tasks can share a session, but a continuous study run never exceeds 50m.
-    if(cycle>=50||q.some(z=>z.left>0)&&b-t>=5&&cycle>=45){
+    if(cycle>=50||q.some(z=>z.left>0&&materialAllowedOn(z.task,day.date))&&b-t>=5&&cycle>=45){
      const gap=10;
-     if(q.some(z=>z.left>0)&&used<limit&&b-t>gap+4){rows.push({date:day.date,start:hh(t),end:hh(t+gap),rest:true,minutes:gap});t+=gap;cycle=0}
+     if(q.some(z=>z.left>0&&materialAllowedOn(z.task,day.date))&&used<limit&&b-t>gap+4){rows.push({date:day.date,start:hh(t),end:hh(t+gap),rest:true,minutes:gap});t+=gap;cycle=0}
      else break;
     }
    }
@@ -158,7 +158,7 @@ function buildMaterialPlan(subject,start,deadline,hours,calibrate){
 function materialPlanSignature(p){return JSON.stringify([p.subject,p.start,p.deadline,p.hours,p.calibrate,p.total,p.reserved,p.rows])}
 function openMaterialPlan(){
  const subject=materialSubject,{body,close}=materialDialog('科目別学習計画',materialTitle(subject));
- body.innerHTML='<p class="fine">登録教材の残り見積時間から必要ペースを算出。既存予定・睡眠・日曜保護・学習なしの日を守り、空き時間に次の7日間だけ追加します。現在のFAR自動計画は置き換えません。FARはAI追加教材のみを追加計画の対象にします。</p><div class="material-ai-step"><label>開始日<input data-start type="date" min="'+today()+'" value="'+shift(today(),1)+'"></label><label>受験日・学習期限<input data-deadline type="date" value="'+esc(materialPlanDate(subject))+'"></label><label>追加で使える週間学習時間（時間）<input data-hours type="number" min=".25" max="100" step=".25" value="3"></label><label><input data-calibrate type="checkbox"> 同種別の完了教材3件以上の実績から見積を補正</label><button data-preview type="button">学習計画を試算</button></div><div data-result aria-live="polite"></div>';
+ body.innerHTML='<p class="fine">登録教材の残り見積時間から必要ペースを算出。既存予定・睡眠・日曜保護・学習なしの日を守り、空き時間に次の7日間だけ追加します。現在のFAR自動計画は置き換えません。FARはAI追加教材のみを追加計画の対象にします。FARのTBSは2027年1月15日以降に割り当てます。</p><div class="material-ai-step"><label>開始日<input data-start type="date" min="'+today()+'" value="'+shift(today(),1)+'"></label><label>受験日・学習期限<input data-deadline type="date" value="'+esc(materialPlanDate(subject))+'"></label><label>追加で使える週間学習時間（時間）<input data-hours type="number" min=".25" max="100" step=".25" value="3"></label><label><input data-calibrate type="checkbox"> 同種別の完了教材3件以上の実績から見積を補正</label><button data-preview type="button">学習計画を試算</button></div><div data-result aria-live="polite"></div>';
  const q=s=>body.querySelector(s),result=q('[data-result]');
  const read=()=>buildMaterialPlan(subject,q('[data-start]').value,q('[data-deadline]').value,+q('[data-hours]').value,q('[data-calibrate]').checked);
  for(const el of body.querySelectorAll('input'))el.onchange=()=>result.replaceChildren();
