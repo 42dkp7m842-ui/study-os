@@ -14,8 +14,8 @@ const Board=(()=>{
  }
  function booking(date){
   if(date<'2026-12-12'||![5,6].includes(dow(date)))return [];
-  const fri=dow(date)===5,start=fri?(date>=combinedEveningStart?'22:15':'22:30'):(weekendAway(date)?'18:00':week(date).meetingTime||'06:00');
-  return [{id:date+'/management',board:true,date,origin:date,start,end:hh(mins(start)+(fri?15:60)),category:'経営',fixed:true,name:fri?'週次仮締め・会議準備':kinds.slice(0,levels(date)+1).join('・')+'経営会議'}];
+  const fri=dow(date)===5,start=fri?(date>=combinedEveningStart?'22:15':'22:30'):(saturdayAway(date)?'07:30':week(date).meetingTime||'06:00');
+  return [{id:date+'/management',board:true,date,origin:date,start,end:hh(mins(start)+(fri?15:saturdayAway(date)?30:60)),category:'経営',fixed:true,name:fri?'週次仮締め・会議準備':kinds.slice(0,levels(date)+1).join('・')+'経営会議'}];
  }
  function stats(w){
   const r=week(w),dates=weekDays(w),logs=state.logs.filter(l=>dates.includes(l.date));
@@ -99,7 +99,7 @@ const Board=(()=>{
    const content=entry?['今週の振り返り',entry.reflection||'未記入','目標に対する現在地',entry.position,entry.comment,'来週の予定',entry.plan||'未記入'].filter(Boolean).join('\n'):item.snapshot||item.approvals?.at(-1)?.report||[item.minutes,item.plan,item.goal].filter(Boolean).join('\n');
    return '<details><summary>'+k+' の週'+(entry?' · 週報':' · 既存記録')+'</summary><pre>'+esc(content||'週間設定・計画あり')+'</pre><button class="secondary" onclick="Board.open(\''+k+'\')">この週を開く</button></details>';
   }).join('');
-  return `<section class="mc-cover report-cover"><div class="report-eyebrow"><small>MANAGEMENT &amp; CO.</small><small>WEEKLY / 60 MIN</small></div><h2>週報<span>Weekly Review</span></h2><div class="report-meta"><span>${w} 〜 ${shift(w,6)}</span><span>土曜 ${time}–${hh(mins(time)+60)}</span></div></section>
+  return `<section class="mc-cover report-cover"><div class="report-eyebrow"><small>MANAGEMENT &amp; CO.</small><small>WEEKLY / ${saturdayAway(shift(w,5))?30:60} MIN</small></div><h2>週報<span>Weekly Review</span></h2><div class="report-meta"><span>${w} 〜 ${shift(w,6)}</span><span>土曜 ${time}–${hh(mins(time)+(saturdayAway(shift(w,5))?30:60))}</span></div></section>
   <form class="card weekly-form" onsubmit="event.preventDefault();Board.submit(this,'weekly')">
   ${week(shift(w,-7)).plan?'<p><small>前週に決めた今週の予定</small><br>'+esc(week(shift(w,-7)).plan)+'</p>':''}
   <small class="report-step">01 / REFLECTION</small>
@@ -124,12 +124,12 @@ const Board=(()=>{
   <p>KPI　稼働 ${s.days} / ${r.activeTarget??6}日<br>先行指標　スマホ隔離 ${s.focus} / ${r.focusTarget??6}回</p>
   <small>当初の仮値は必須枠の利用可能時間。残り見込みが未指定なら、見込みは実績＋今日の残り必須分＋翌日以降の必須分。</small></section>
   ${section('目標・指標・時間予算',form('target',field('goal','経営目標',r.goal)+field('activeTarget','稼働日目標',r.activeTarget??6,'number','required')+field('focusTarget','スマホ隔離セッション目標',r.focusTarget??6,'number','required')+(r.initial==null?field('initial','当初予算（分・保存後固定）',s.initial,'number','required'):'')+field('revised','修正予算（分・空欄で当初に戻す）',r.revised,'number')+field('instruction','今週の業務指示',r.instruction)))}
-  <section class="card"><h3>経営会議　${sat}</h3><p>金 22:15–22:30　週次仮締め・準備<br>土 ${time}–${hh(mins(time)+60)}　${b?.name||'経営会議'}</p>
+  <section class="card"><h3>経営会議　${sat}</h3><p>金 22:15–22:30　週次仮締め・準備<br>土 ${time}–${hh(mins(time)+(saturdayAway(shift(w,5))?30:60))}　${b?.name||'経営会議'}</p>
   ${clash.length?'<p role="alert">重複あり　'+esc(clash.join('、'))+'。予定または会議時刻を調整してください。</p>':''}
-  ${weekendAway(sat)?'<p class="fine">外出学習日は朝の移動を優先して18:00〜19:00に固定します。自宅学習に戻すと従来の会議時刻に戻ります。</p>':form('time',field('meetingTime','この週の土曜開始時刻',time,'time','required max="23:00"'),'時刻を変更')}
+  ${weekendAway(sat)?'<p class="fine">外出学習日は移動直後の07:30〜08:00（30分）に固定します。自宅学習に戻すと従来の会議時刻に戻ります。</p>':form('time',field('meetingTime','この週の土曜開始時刻',time,'time','required max="23:00"'),'時刻を変更')}
   <button class="secondary" onclick="Board.closeWeek()">仮締めを記録</button>${r.snapshot?'<details><summary>仮締め時点の報告</summary><pre>'+esc(r.snapshot)+'</pre></details>':''}
   <label>会議の対象<select onchange="Board.period(+this.value)">${kinds.map((x,i)=>`<option value="${i}" ${i===period?'selected':''}>${x}</option>`).join('')}</select></label><p>${range(w)}</p>
-  ${agenda.map(([name,len],i)=>{let t=hh(at);at+=len;return `<label class="mc-step"><input type="checkbox" ${r['step'+period+i]?'checked':''} onchange="Board.tick(${i},this.checked)">${t}　${name}（${len}分）</label>`}).join('')}</section>
+  ${agenda.map(([name,standardLen],i)=>{const len=saturdayAway(sat)?[5,5,5,10,2,3][i]:standardLen;let t=hh(at);at+=len;return `<label class="mc-step"><input type="checkbox" ${r['step'+period+i]?'checked':''} onchange="Board.tick(${i},this.checked)">${t}　${name}（${len}分）</label>`}).join('')}</section>
   ${section('任意指標・補足記録',form('extra',supplement.map(([k,l,t])=>managementField(k,l,r[k],t)).join('')))}
   ${section('02 ・ 03　差異分析と改善施策',form('reason',field('reason','予算との差が生じた理由',r.reason))+(r.issues||[]).map((x,i)=>`<label><input type="checkbox" ${x.done?'checked':''} onchange="Board.resolve(${i},this.checked)">${esc(x.issue)} ／ ${esc(x.due)}</label><p>根因　${esc(x.cause)}<br>施策　${esc(x.fix)}</p>`).join('')+form('issue',['課題','根本原因','改善施策','期限'].map((x,i)=>field(['issue','cause','fix','due'][i],x,'',i===3?'date':'text','required')).join(''),'課題を登録')+(r.decisions||[]).map(x=>'<p>'+esc(x.date+'　'+x.text)+'</p>').join('')+form('decision',field('text','決定事項と判断理由','','text','required'),'決定を記録'))}
   ${section('04　翌週計画を作る',form('plan',managementField('plan','自分で決める翌週の行動',r.plan??n.instruction,'memo')+field('nextBudget','翌週予算（分）',r.nextBudget??stats(shift(w,7)).budget,'number','required'),'案を保存'))}
