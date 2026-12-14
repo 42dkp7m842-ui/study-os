@@ -1,12 +1,12 @@
-const cacheName = "career-os-shell-v10-cloud-update";
+const cacheName = "career-os-shell-v11-july-tcp";
 const assets = [
   "../return-nav.js",
   "../personal-cloud-sync.mjs?v=62",
   "./",
   "./index.html",
   "./style.css?v=9",
-  "./app.js?v=10",
-  "./model.js",
+  "./app.js?v=11",
+  "./model.js?v=11",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",

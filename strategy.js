@@ -1,10 +1,19 @@
 // Study OS only: exam dates and progress. Never reads other apps' storage.
-const examWindows=[['FAR','2027年4月'],['REG','2027年5月末〜6月上旬'],['簿記論','2027年8月'],['財務諸表論','2027年8月'],['TCP','2027年10月'],['AUD','2027年11月'],['予備期間','2027年12月前半']];
+const examWindows=[['FAR','2027年4月'],['REG','2027年5月末〜6月上旬'],['TCP','2027年7月'],['簿記論','2027年8月'],['財務諸表論','2027年8月'],['AUD','2027年11月'],['予備期間','2027年12月前半']];
 function validStrategyDate(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T12:00:00'))}
 function migrateStrategy(data){
- if(data.settings.examDates&&typeof data.settings.examDates==='object'&&!Array.isArray(data.settings.examDates))return data;
- let old={};try{old=JSON.parse(localStorage.getItem('life-os-roadmap-v1')||'{}')||{}}catch{}
- data.settings.examDates=Object.fromEntries(examWindows.slice(1).filter(([name])=>validStrategyDate(old[name])).map(([name])=>[name,old[name]]));return data;
+ if(!data.settings.examDates||typeof data.settings.examDates!=='object'||Array.isArray(data.settings.examDates)){
+  let old={};try{old=JSON.parse(localStorage.getItem('life-os-roadmap-v1')||'{}')||{}}catch{}
+  data.settings.examDates=Object.fromEntries(examWindows.slice(1).filter(([name])=>validStrategyDate(old[name])).map(([name])=>[name,old[name]]));
+ }
+ if(!data.settings.tcpJuly2027Migrated){
+  const d=data.settings.examDates.TCP;
+  const july=validStrategyDate(d)&&d.startsWith('2027-07')?d:'2027-07-31';
+  data.settings.examDates.TCP=july;
+  if(data.goalControl?.items?.TCP)data.goalControl.items.TCP.date=july;
+  data.settings.tcpJuly2027Migrated=true;
+ }
+ return data;
 }
 function saveStrategyDates(){
  const dates={};for(let i=0;i<examWindows.length;i++){const value=$('strategyDate'+i).value;if(i===0&&!validStrategyDate(value))return alert('FAR受験日を入力してください');if(value&&!validStrategyDate(value))return alert('日付を確認してください');dates[examWindows[i][0]]=value}
@@ -20,7 +29,7 @@ function strategyView(){
  const tested=tasks.map(t=>logs.filter(l=>l.taskId===t.id&&Number.isFinite(l.accuracy)).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0))).filter(a=>new Set(a.map(l=>l.date)).size>=2);
  const target=planTargets(date).FAR, days=examDays(state.settings.farExam);
  return `<h2>合格戦略</h2><p class="muted">Study OSの学習記録のみで管理。合格確率ではなく、実績と残量の目安です。</p><section class="card"><h3>今週のFAR</h3>${progressRow('学習時間',sum(week),target)}<div class="grid"><div class="metric"><small>目標まで</small><strong>${fmt(Math.max(0,target-sum(week)))}</strong></div><div class="metric"><small>受験まで</small><strong>${days}日</strong></div></div><p>登録教材 ${done.length} / ${tasks.length} 完了</p>${paceDetail()}<div class="actions">${button('today','今日の行動')}${button('week','予定・復帰調整')}${button('tasks','教材を確認')}</div></section>
- <section class="card"><h3>受験ロードマップ</h3>${examWindows.map(([name,window],i)=>`<label for="strategyDate${i}">${esc(name)} · ${esc(window)}</label><input type="date" id="strategyDate${i}" value="${esc(i===0?state.settings.farExam:state.settings.examDates?.[name]||'')}">`).join('')}<div class="actions"><button onclick="saveStrategyDates()">受験日を保存</button></div><p class="fine">FARの日付は既存の学習計画と連動します。他科目は目標日として管理します。</p></section>${roadmap()}
+ <section class="card"><h3>受験ロードマップ</h3>${examWindows.map(([name,window],i)=>`<label for="strategyDate${i}">${esc(name)} · ${esc(window)}</label><input type="date" id="strategyDate${i}" value="${esc(i===0?state.settings.farExam:state.settings.examDates?.[name]||'')}">`).join('')}<div class="actions"><button onclick="saveStrategyDates()">受験日を保存</button></div><p class="fine">FARの日付は既存の学習計画と連動します。TCPは2027年7月受験（7月31日は仮の管理期限）。他科目は目標日として管理します。</p></section>${roadmap()}
  <section class="card"><h3>合格準備度</h3><div class="grid"><div class="metric"><small>記録済み正答率</small><strong>${accuracy(logs)}</strong></div><div class="metric"><small>模試正答率</small><strong>${accuracy(logs.filter(l=>/模試/.test(l.title||'')))}</strong></div><div class="metric"><small>別日再テストで80%以上</small><strong>${tested.length?tested.filter(a=>a[0].accuracy>=80).length+' / '+tested.length:'未記録'}</strong></div><div class="metric"><small>要復習 / 期限到来</small><strong>${reviews.length} / ${due.length}</strong></div></div><p>${reviews.length?'重点教材：'+reviews.slice().sort((a,b)=>(a.mastery||0)-(b.mastery||0)).slice(0,3).map(t=>esc(t.name)).join('、'):'要復習教材なし'}</p><details><summary>教材別の進捗</summary>${[...groups].map(([name,[n,total]])=>`<p>${esc(name)}：${n} / ${total}</p>`).join('')||'登録教材なし'}</details></section>
  <section class="card"><h3>週次・月次実績</h3><p>今週：${fmt(sum(week))} ／ 正答率 ${accuracy(week)}</p><p>今月：${fmt(sum(month))} ／ 正答率 ${accuracy(month)}</p>${button('review','詳細分析・レビュー')}</section>`;
 }

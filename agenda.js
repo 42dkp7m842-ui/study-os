@@ -72,6 +72,7 @@ const exercise=c=>c==='筋トレ'||c==='有酸素運動';
 const cardioShortenStart='2026-11-30';
 const strengthHourStart='2026-12-14';
 function standardSportMinutes(sport,date){return sport==='有酸素運動'&&date>=cardioShortenStart?30:sport==='筋トレ'&&date>=strengthHourStart?60:90}
+const combinedEveningStart='2026-12-14';
 function baseDay(date){
   const type=typeOf(date),office=type==='office',sport=exerciseCategory(date);
   const list=[];
@@ -80,12 +81,16 @@ function baseDay(date){
     const start=office?'21:00':'20:00';
     add('sport',start,hh(mins(start)+standardSportMinutes(sport,date)),sport);
   }
-  add('bath',office&&sport?'22:30':'22:00',office&&sport?'23:00':'22:30','入浴','お風呂');
+  if(date<combinedEveningStart)add('bath',office&&sport?'22:30':'22:00',office&&sport?'23:00':'22:30','入浴','お風呂');
   add('wake','00:00','06:00','睡眠'); add('bed','23:00','24:00','睡眠');
   if(office||type==='remote')add('work','09:00','18:00','仕事');
   if(office&&date>='2026-11-30'){
     add('commute-home','18:00','19:00','移動','帰宅・移動');
-    add('evening-routine','19:00','20:00','食事','夕食・家事');
+    if(date<combinedEveningStart)add('evening-routine','19:00','20:00','食事','夕食・家事');
+  }
+  if(date>=combinedEveningStart){
+    const start=office?'19:00':'18:00';
+    add('evening-routine',start,hh(mins(start)+60),'食事','入浴 → 夕食・家事');
   }
   if(date>=accountingStart&&type!=='off'&&dow(date)!==0){
     const start=type==='remote'?'08:30':'07:00';
@@ -158,7 +163,8 @@ function storedDayItems(date){
     id:'missed/'+date+'/'+r.start,date,origin:date,start:r.start,end:r.end,
     category:'振替元',name:r.name||r.reason||'未実行時間',fixed:true,missed:true
   }));
-  const items=[...Board.booking(date),...baseDay(date),...events,...moves,...missed].filter(e=>!edits[e.id]).concat(Object.values(edits).filter(e=>!e.deleted&&e.date===date).map(e=>{
+  const items=[...Board.booking(date),...baseDay(date),...events,...moves,...missed].filter(e=>!edits[e.id]).concat(Object.values(edits).filter(e=>!e.deleted&&e.date===date&&!(date>=combinedEveningStart&&date>=today()&&e.id===date+'/bath'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'))).map(e=>{
+    if(date>=combinedEveningStart&&date>=today()&&e.id===date+'/evening-routine'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'))return {...e,name:'入浴 → 夕食・家事'};
     // A status-only copy of the old default must not freeze its old duration.
     // Keep past, completed, manually modified and moved occurrences intact.
     if(date>=cardioShortenStart&&date>=today()&&e.category==='有酸素運動'&&e.id===date+'/sport'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')){
@@ -171,6 +177,11 @@ function storedDayItems(date){
     }
     return e;
   })).filter(e=>date<accountingStart||e.category!=='国徴').sort((a,b)=>a.start.localeCompare(b.start));
+  // If the user has deliberately edited a separate bath, do not duplicate it.
+  if(date>=combinedEveningStart&&date>=today()&&items.some(e=>e.category==='入浴'&&(e.custom||e.manual||e.actual||e.status==='実施済'))){
+    const routine=items.find(e=>e.id===date+'/evening-routine'&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'));
+    if(routine)routine.name='夕食・家事';
+  }
   return scheduleAutomaticRests(date,Nightly.schedule(date,items));
 }
 function dayItems(date){
@@ -215,6 +226,10 @@ function releasedTimes(date){
   if(date>=strengthHourStart&&date>=today()&&exerciseCategory(date)==='筋トレ'){
     const office=typeOf(date)==='office';
     released.push({start:office?'22:00':'21:00',end:office?'22:30':'21:30'});
+  }
+  if(date>=combinedEveningStart&&date>=today()){
+    const office=typeOf(date)==='office',sport=exerciseCategory(date);
+    released.push({start:office&&sport?'22:30':'22:00',end:office&&sport?'23:00':'22:30'});
   }
   return released;
 }

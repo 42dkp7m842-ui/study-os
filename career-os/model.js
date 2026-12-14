@@ -313,6 +313,24 @@ export function business(r) {
     cap: has(r, ["staff", "capacity"]) ? (1 + +r.staff) * r.capacity : null,
   };
 }
+export function migrateTcpJuly(s){
+ if(s.tcpJuly2027Migrated)return s;
+ const rows=[...s.road,...s.qual].filter(r=>/\bTCP\b/i.test(r.title||'')&&!/\b(?:FAR|REG|AUD|BAR|ISC)\b/i.test(r.title||'')&&!/全科目|全４科目|全4科目/.test(r.title||''));
+ const pending=rows.filter(r=>!r.actual&&!['達成','合格','充足','登録済','認定済','取得済'].includes(r.status));
+ const july=pending.find(r=>typeof r.plan==='string'&&/^2027-07-\d{2}$/.test(r.plan))?.plan||'2027-07-31';
+ let changed=false;
+ for(const r of pending){
+  if(r.plan!==july){r.plan=july;changed=true}
+  if(s.road.includes(r)&&r.fixed!=='固定'){r.fixed='固定';changed=true}
+  if(typeof r.notes==='string'){
+   const note=r.notes.replace(/2027年10月/g,'2027年7月').replace(/2027-10-\d{2}/g,july).replace(/10月受験/g,'7月受験');
+   if(note!==r.notes){r.notes=note;changed=true}
+  }
+ }
+ if(changed)s.history.push('2026-12-14 TCP受験目標を2027年7月に変更（具体的な日付は仮の管理期限）');
+ s.tcpJuly2027Migrated=true;
+ return s;
+}
 export function valid(s) {
   const fail = (m) => {
     throw Error(m);
@@ -402,6 +420,7 @@ export function valid(s) {
       fail("同一シナリオ内で給与期間が重複しています");
   }
   if (new Set(s.monthly.map(r=>r.title)).size !== s.monthly.length) fail("この月は登録済みです");
+  migrateTcpJuly(s);
   recalc(s.road);
   return s;
 }
