@@ -65,7 +65,7 @@ function tomorrowPrep(){
  const sport=items.filter(e=>exercise(e.category));
  const confirmed=state.days[date]?.nightPlan;
  const reviewed=confirmed===nightPlanKey(date,items,lessons);
- return `<section class="card"><h3>明日の準備</h3><p>${date}（${names[dow(date)]}） · ${esc(dayLabels[type]||type)}</p>
+ return `<section class="card"><h3>明日の準備</h3><p>${date}（${names[dow(date)]}） · ${esc(winterBreak(date)?winterLabel(date):dayLabels[type]||type)}</p>
  <p><b>最初の学習</b><br>${study.length?esc(study[0].start+'　'+study[0].name):'学習予定なし'}</p>
  <p><b>運動</b><br>${sport.length?sport.map(e=>esc(e.start+'　'+e.name)).join('<br>'):'運動予定なし'}</p>
  <label>明日の教材・予想される障害<input value="${esc(state.dayNotes?.[today()]?.next||'')}" onchange="savePrepNote('${today()}',this)"></label>

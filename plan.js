@@ -33,6 +33,7 @@ function migratePlan(data) {
   return data;
 }
 function planTargets(date) {
+  if(weekStart(date)==='2026-12-28')return {FAR:720+capacity('2026-12-28').required,国徴:0};
   if(weekDays(date)[6]>=accountingStart)return {FAR:weekStart(date)<state.settings.farExam?1260:0,国徴:0};
   if(weekStart(date)<weekStart(PLAN_START))return {FAR:0,国徴:0};
   if(weekStart(date)===weekStart(PLAN_START))return {FAR:75,国徴:35};
@@ -419,6 +420,20 @@ function rolloverValidRows(day,rows){
  return true;
 }
 function planSlots(date){
+ const rows=regularPlanSlots(date),days=weekDays(date).filter(winterBreak);
+ if(!days.length)return rows;
+ const result=rows.filter(r=>!winterBreak(r.date)||r.materialItem);
+ for(const day of days){
+  const items=storedDayItems(day);
+  for(const slot of capacity(day).slots){
+   const block=items.find(e=>e.category==='FAR'&&e.start===slot.start&&e.end===slot.end);
+   if(!block)continue;
+   for(const [a,b] of slot.parts)result.push({date:day,start:hh(a),end:hh(b),subject:'FAR',kind:'required',title:block.name,id:'winter-'+day+'-'+slot.start});
+  }
+ }
+ return result.sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+}
+function regularPlanSlots(date){
  const now=today(),end=weekStart(date),first=weekStart(now),legacy=end<=first?legacyPlanSlots(date):[];
  if(end<first){
   const rows=legacy.filter(r=>!rolloverStored(r.date)||r.materialItem);
@@ -447,6 +462,7 @@ function planSlots(date){
  for(let week=first;week<=end;week=shift(week,7)){
   const intervals=weekIntervals(week);
   for(const day of weekDays(week).filter(d=>d>=now)){
+   if(winterBreak(day))continue;
    let rows;
    if(day===now&&oldToday?.signature===signature&&rolloverValidRows(day,oldToday.rows)){
     rows=oldToday.rows.filter(r=>!r.hybridPlan);
