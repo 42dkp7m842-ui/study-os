@@ -478,6 +478,13 @@ function studyProgress(date,row,taskId,choice){
   const status=choice==='実施済'?'実施済':actual>=planned?'実施済':actual>0?'一部実施':choice==='一部実施'?'予定':choice||'予定';
   return {planned,actual,status};
 }
+function tacLectureLink(taskId,subject,title=''){
+  const task=state.tasks.find(t=>t.id===taskId);
+  const code=String(task?.subject||subject||'').trim().toUpperCase();
+  if(!['FAR','REG','TCP','AUD','BAR','ISC'].includes(code))return '';
+  if(task ? task.kind!=='lecture' : !(/講義|\blecture\b/i.test(title)&&! /MCQ|TBS|復習|演習/i.test(title)))return '';
+  return '<a class="tac-lecture-link" href="https://ws.tac-school.co.jp/user_session/new" target="_blank" rel="noopener noreferrer" aria-label="TAC WEB SCHOOLを開く（別画面）"><svg aria-hidden="true" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg><span>TAC WEB SCHOOL</span><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg></a>';
+}
 function timetableEntry(date,row,item){
   if(item?.autoRest)return autoRestRow(item);
   if(item?.nightly)return execSpecialRow(date,row,`Nightly.open('${date}')`,!!state.dayNotes?.[date]?.dailyReport);
@@ -505,6 +512,7 @@ function timetableEntry(date,row,item){
       <b class="entry-time">${row.start}<small>${row.end}</small></b><span class="exec-entry-body"><span class="entry-title">${esc(row.name)}</span><small>${mins(row.end)-mins(row.start)}分 · ${esc(row.category)}${detail}</small></span>
     </button>
     <div class="exec-status-control"><span aria-hidden="true">${marks[status]||"○"}</span><select class="quick-status" aria-label="${esc(row.name)}の実施状況" data-date="${date}" data-item="${separate?'':esc(item.id)}" data-key="${esc(key)}" data-start="${row.start}" data-end="${row.end}" data-task="${esc(taskId)}" data-subject="${esc(row.category)}" data-title="${esc(row.name)}" onchange="saveTimetableStatus(this)">${options}</select></div>
+    ${lesson?tacLectureLink(taskId,row.subject,row.title):''}
     ${!row.materialItem&&row.category==='簿記論'&&date===today()?`<div class="bookkeeping-bridge" data-bookkeeping-date="${date}"><a href="https://42dkp7m842-ui.github.io/bookkeeping-lab/#dailySteps">今日の簿記論演習へ →</a><small data-bookkeeping-progress>進捗未確認（演習履歴を同期してください）</small></div>`:''}
   </div>`;
 }
@@ -590,6 +598,7 @@ function openExecutiveDetail(button){
  d.innerHTML='<div class="exec-sheet-head"><small class="exec-kicker">SCHEDULE DETAIL</small><button type="button" class="secondary exec-sheet-close" aria-label="予定詳細を閉じる" autofocus><span aria-hidden="true">×</span><span>閉じる</span></button></div><h2 id="exec-sheet-title"></h2><p class="fine"></p><div class="exec-sheet-actions"></div>';
  d.querySelector('h2').textContent=title;d.querySelector('p').textContent=data.start+' – '+data.end+' · '+(mins(data.end)-mins(data.start))+'分';
  const target=d.querySelector('.exec-sheet-actions');
+ if(study)target.insertAdjacentHTML('beforebegin',tacLectureLink(data.task,data.subject,data.title));
  const close=()=>{if(d.open)d.close();d.remove();if(button.isConnected)button.focus({preventScroll:true})};
  d.querySelector('.exec-sheet-close').onclick=close;
  function add(label,fn,primary=false){const el=document.createElement('button');el.type='button';el.className=primary?'':'secondary';el.textContent=label;el.onclick=()=>{close();fn()};target.append(el)}
