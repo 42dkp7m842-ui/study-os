@@ -25,7 +25,7 @@ assert.equal(score({s0:'4',e0:'確認済',s1:'2',e1:'検証済'},weights),3.2);
 assert.equal(score({s0:'4',e0:'確認済'},weights),null);
 const old={...empty(),version:1};
 delete old.funds;
-assert.deepEqual(valid(old),empty());
+assert.deepEqual(valid(old),{...empty(),tcpJuly2027Migrated:true,hybridMarch2027Migrated:true});
 assert.throws(()=>valid({...empty(),version:999}));
 assert.throws(()=>valid({...empty(),phases:[{id:'x',title:'A'},{id:'x',title:'B'}]}));
 console.log('PASS: Career OS plans, compensation, capacity, weights, migration and validation');

@@ -9,7 +9,9 @@ import {
   payroll,
 } from "./model.js?v=12";
 
+import {migrateTaxRoute,routeLabel} from "./tax-route.js?v=1";
 const key = "career-os.data.v1",
+  backupKey = key + "-before-tax-route-v1",
   draftKey = "career-os.edit.v1",
   themeKey = "career-os.theme",
   store = localStorage;
@@ -247,6 +249,23 @@ function milestoneTimeline(rows,compact=false){
  return '<section class="panel milestone-panel"><p class="kicker">CAREER JOURNEY</p><h2>キャリアロードマップ</h2><div class="journey-current"><small>YOU ARE HERE · 現在地</small><h3>'+esc(phase(profile().phase))+'</h3><p>'+esc(current?.title||(all.length&&done===all.length?"全目標達成":"進行中の目標を設定してください"))+'</p><small>次の目標：'+esc(nextStep?.title||"未設定")+'</small></div><div class="journey-progress"><span>達成済み '+done+' / '+all.length+' 件</span><b>'+percent+'%</b></div><progress value="'+done+'" max="'+Math.max(1,all.length)+'"></progress><ol class="journey-list">'+shown.map(r=>{const isNow=r.id===current?.id,completed=r.status==="達成",blocked=blockedGroup(r),days=careerDays(r.plan), overdue=!completed&&days!==null&&days<0;const tag=completed?"達成済み":isNow?"現在の重点":r.status==="延期"?"延期":blocked?"前提条件待ち":r.id===nextStep?.id?"次の目標":r.status==="進行中"?"進行中":"予定";return '<li class="'+(completed?"journey-done":isNow?"journey-now":"journey-future")+'"><span class="journey-dot" aria-hidden="true">'+(completed?"✓":isNow?"●":"")+'</span><div class="journey-entry"><div class="journey-meta"><span>'+esc(r.dates.length>1?"予定日相違："+r.dates.join(" / "):r.plan||"日付未設定")+'</span><span>'+esc(tag)+'</span></div><h3>'+esc(r.title)+'</h3><small>'+esc([ageAt(r.plan),completed?(r.actual?"達成日 "+r.actual:"達成日未登録"):r.dates.length>1?"期限要確認":days===null?"":overdue?"期限超過 "+(-days)+"日":"あと "+days+"日",blocked&&!completed?"前提条件未達":"",overdue&&isNow?"期限超過":"",r.phase?phase(r.phase):""].filter(Boolean).join(" · "))+'</small>'+(r.members.length>1?'<p class="sub">元の記録 '+r.members.length+'件を統合表示</p>':"")+milestoneDetail(r,compact)+'</div></li>'}).join("")+'</ol>'+(!shown.length?"<p>マイルストーンを登録してください。</p>":"")+(compact?link("#road","全ロードマップを見る"):'<div class="actions">'+button("new","＋ 目標追加",'data-kind="road"')+button("resetGroups","手動統合を解除")+'</div>')+'<small>現在の重点は達成状況・依存関係から抽出。同じ目標は1件として集計。元の記録は保持し、日程や状態に相違があれば詳細で確認できます。税法合格は大学院より前の順序で表示（実日付は変更しません）。</small></section>';
 }
 function disclosure(title,html){return '<details class="panel quiet-detail"><summary>'+esc(title)+'</summary>'+html+'</details>'}
+function routeSummary() {
+  const internal=data.road.find(x=>/異動.*税理士法人/.test(x.title) || x.id==="tax-internal");
+  const external=data.road.find(x=>x.id==="tax-external");
+  const date=(s,n)=>s?s.slice(0,n).replace("-","年")+(n===7?"月":"年"):"";
+  return [
+    [date(internal?.plan,7),"グループ内異動を検討","デロイト トーマツ税理士法人"],
+    [date(external?.plan,4),"独立系税理士法人へ転職","税務顧問・営業・チーム運営"],
+    [date(profile().launch,7),"独立","税務・外部CFO・M&A・国際業務"]
+  ].map(([d,t,n])=>[d+" "+t,n]);
+}
+function routePanel(){
+  if(broken)return "";
+  if(!data.taxRouteVersion && store.getItem(draftKey))return '<p class="alert">入力中の下書きを保存してから開き直すと、ルートAを反映できます。</p>';
+  if(!data.taxRouteVersion)return "";
+  return panel("ルートA｜監査から税務へ",dl(routeSummary())+
+    '<small>目標時期は仮設定です。異動条件や役職・待遇は面談で確認します。</small>');
+}
 function home() {
  const p=profile(),all=journeySort(journeyGroups()),t=taxSequence(data);
  const taxReady=t.passed&&t.results.length===1&&t.limit&&t.result<t.limit;
@@ -268,6 +287,7 @@ function home() {
  return (!data.profile.length?'<p class="alert">初期データを取り込むと計画が表示されます。 '+link("#settings","初期設定")+'</p>':"")+
  '<section class="hero focus-hero"><small>STRATEGIC PRIORITY / 最優先目標</small><h2>'+esc(focus)+'</h2><div class="focus-hero-meta"><span>'+esc(phase(p.phase))+'</span><strong>'+esc(dueText)+'</strong></div><div class="career-next"><small>NEXT ACTION / 次の一手</small><p>'+esc(p.focusAction||"MANAGEMENT & CO.で今日の必須学習を実行する")+'</p></div><a class="btn focus-primary" href="'+esc(study)+'">今日の行動を始める <span aria-hidden="true">↗</span></a><div class="focus-edit">'+editFocus+'</div></section>'+
  '<section class="panel career-overview"><div class="bar"><div><p class="kicker">CAREER POSITION</p><h2>キャリアの現在地</h2></div><small>'+esc(age||"年齢未設定")+'</small></div><div class="career-kpis">'+[['目標達成',complete+' / '+all.length+'件'],['現在年収',p.salary==null||p.salary===""?"—":fmt(p.salary)+'万円'],['独立まで',launchText]].map(([label,value])=>'<div><small>'+label+'</small><strong>'+esc(value)+'</strong></div>').join("")+'</div><progress aria-label="マイルストーン達成率" value="'+complete+'" max="'+Math.max(1,all.length)+'"></progress><div class="bar career-progress-label"><small>登録マイルストーン達成率</small><b>'+ (percent===null?"—":percent+"%") +'</b></div><div class="career-position-line"><div><small>現在の目標</small><b>'+esc(current?.title||"現在地を設定")+'</b><small>'+esc(current?.plan&&!current.conflict?current.plan:"日程を確認")+'</small></div><div><small>次の到達地点</small><b>'+esc(future?.title||"未設定")+'</b></div></div><a class="btn career-wide" href="#road">ロードマップを見る <span aria-hidden="true">›</span></a></section>'+
+ routePanel()+
  '<section class="panel career-check"><p class="kicker">REALITY CHECK / 計画の実現可能性</p><h2>'+esc(risks.length?"要確認事項":"学習ペースを確認")+'</h2><p>'+esc(risks[0]||"学習実績と残り時間を確認して計画を見直す")+'</p>'+(risks.length>1?'<details><summary>他の確認事項 '+(risks.length-1)+'件</summary>'+risks.slice(1).map(x=>'<p>'+esc(x)+'</p>').join("")+'</details>':"")+'<div class="actions">'+link(study+"?view=strategy","学習ペース・不足時間を確認")+(risks.some(x=>x.includes("税法")||x.includes("相違"))?link("#road","日程・記録を修正"):"")+'</div><small>学習実績はMANAGEMENT & CO.で確認します。合格確率は推定しません。</small></section>'+
  '<section class="panel career-steps"><p class="kicker">OPERATING GUIDE</p><h2>キャリア管理の運用手順</h2>'+[['road','現在地・目標期限を確認'],['qual','資格の進捗を更新'],['skills','経験・専門性を記録'],['monthly','月次で計画を振り返る'],['review','四半期の戦略を見直す']].map(([id,label],i)=>'<a href="#'+id+'"><span class="career-step-num">'+(i+1)+'</span><span>'+label+'</span><span aria-hidden="true">›</span></a>').join("")+'</section>'+
  disclosure("90日目標・達成条件・レビュー",careerFocus(p))+
@@ -495,11 +515,14 @@ function roadmap() {
 }
 function settings() {
   return (
+    disclosure("使い方・仕様書 ／ v13 · 2026年12月22日",
+      "<p>ルートAに対応。対象の旧計画は初回起動・取り込み時に一度だけ更新します。ロードマップで異動・転職の仮日付を編集できます。以前の求人や比較案、実績は保持します。</p><p>端末の移行前の控えは下のボタンで保存できます。古い計画を復元すると再びルートAを適用します。クラウド取り込み後に互換変換の案内が出たら、内容を確認して同期を再開してください。学習・家計の詳細は各連携JSONで手動更新します。金額未設定の資金項目は空欄で書き出します。</p>") +
     panel(
       "端末内データ",
       '<p>初期データ・バックアップはこの端末に取り込みます。復元は全体を置換します。ファイルには個人情報が含まれます。</p><div class="actions">' +
         button("import", "初期データ・復元") +
         button("backup", "バックアップ保存") +
+        (store.getItem(backupKey)?button("previousRoute","移行前の控えを保存"):"") +
         "</div>",
     ) +
     panel(
@@ -523,7 +546,7 @@ function screen(r) {
     case "home":
       return home();
     case "road":
-      return roadmap();
+      return routePanel()+roadmap();
     case "more":
       return '<section class="panel career-menu"><p class="kicker">MANAGEMENT TOOLS</p>'+[
         ["qual","資格・登録要件","Qualification"],
@@ -543,6 +566,7 @@ function screen(r) {
       );
     case "market":
       return (
+        (data.taxRouteVersion ? panel("ルートAの比較条件","<p>グループ内の税務部門と、独立前に経験を積む税理士法人を段階別に比較。年収、職位、繁忙期の残業、在宅勤務、顧客と直接話せる範囲を確認します。</p><small>求人未確認の候補を含みます。過去の調査結果は比較用です。</small>") : "") +
         '<div class="actions">' +
         button("marketPrompt", "求人調査プロンプト") +
         button("jobs", "調査JSONを取り込む") +
@@ -565,6 +589,7 @@ function screen(r) {
       );
     case "decision":
       return (
+        routePanel()+
         panel(
           "評価の比較",
           table(
@@ -622,11 +647,20 @@ function render(){
  if($("#filter"))$("#filter").onchange=e=>{filter=e.target.value;render()};
 }
 
+function upgradePlan(next) {
+  if (!migrateTaxRoute(next)) return false;
+  valid(next);
+  return true;
+}
 function save(next, restore = false) {
   if (broken && !restore) throw Error("設定から復元してください");
   valid(next);
   if (store.getItem(key) !== raw)
     throw Error("別画面で変更されています。再読み込みしてください。");
+  if (restore && !next.taxRouteVersion) {
+    const previous=JSON.stringify(next);
+    if (upgradePlan(next) && !store.getItem(backupKey)) store.setItem(backupKey,previous);
+  }
   let json = JSON.stringify(next);
   store.setItem(key, json);
   data = next;
@@ -869,6 +903,9 @@ async function action(a, k, id) {
       save(n);
       break;
     }
+    case "previousRoute":
+      exportFile("career-before-route-a",store.getItem(backupKey));
+      break;
     case "backup":
       exportFile("career-os-backup-" + today, broken ? raw : data);
       break;
@@ -907,7 +944,7 @@ async function action(a, k, id) {
     case "marketPrompt":
       promptView(
         "公開中の求人を企業公式採用ページで確認し、出典URL・確認日を付けてください。対象：" +
-          data.market.map((x) => x.title).join("、") +
+          (data.taxRouteVersion ? "デロイト トーマツ税理士法人の法人税務・M&A税務・組織再編・国際税務、AGS税理士法人、税理士法人 山田＆パートナーズ、アタックス税理士法人の税務顧問・管理職候補。年収・職位・繁忙期の残業・在宅勤務・顧客対応も比較。社内異動の条件は外部求人から推測しない" : data.market.map((x) => x.title).join("、")) +
           '。未確認は空欄。金額は万円。応募条件は本人の適合を確認できなければ未確認。形式 {"schema":"career-market-v1","jobs":[...]}。各求人のキー：' +
           forms.market
             .map(
@@ -919,6 +956,7 @@ async function action(a, k, id) {
       break;
     case "reviewPrompt":
       promptView(
+        (data.taxRouteVersion ? routeLabel+"。法人税務・組織再編・顧客提案・マネジメントの経験と待遇、働き方を重視。\n":"")+
         "次の四半期レビューを比較し、独立目標に向けた優先事項と延期候補を根拠付きで検討してください。\n" +
           data.review
             .map((r) =>
@@ -959,6 +997,7 @@ async function action(a, k, id) {
     case "focus":
       exportFile("career-focus", {
         schema: "career-focus-v1",
+        taxRoute: data.taxRouteVersion ? routeSummary() : undefined,
         phase: phase(profile().phase),
         qualification: profile().focus || "",
         milestone: next() ? [next().plan, next().title].join(" ") : "",
@@ -969,9 +1008,10 @@ async function action(a, k, id) {
     case "finance":
       exportFile("career-finance", {
         schema: "career-finance-v1",
+        taxRoute: data.taxRouteVersion ? routeSummary() : undefined,
         updated: today,
         items: [
-          ...data.funds.map((r) => [r.title, r.type, r.target]),
+          ...data.funds.map((r) => [r.title, r.type || "資金計画", r.target ?? ""]),
           ...data.qual
             .filter((r) => r.cost !== "" && r.cost != null)
             .map((r) => [r.title, "資格費用", r.cost / 10000]),
@@ -1008,6 +1048,7 @@ window.addEventListener("hashchange", () => {
 window.addEventListener("storage", (e) => {
   if (e.key === key && !dialog.open) location.reload();
 });
+const beforeUpgrade=raw;
 if(raw&&!broken){
  try{
   const prev=JSON.parse(raw);
@@ -1017,7 +1058,24 @@ if(raw&&!broken){
   }
  }catch(e){console.warn("TCP date migration not persisted",e)}
 }
+let migrationWarning="";
+if (raw && !broken && !data.taxRouteVersion && !store.getItem(draftKey)) {
+  try {
+    const next=structuredClone(data);
+    if(upgradePlan(next)){
+      if(store.getItem(key)!==raw) throw Error("更新競合");
+      if(!store.getItem(backupKey))store.setItem(backupKey,beforeUpgrade);
+      const json=JSON.stringify(next);
+      store.setItem(key,json);
+      data=next;
+      raw=json;
+    }
+  } catch {
+    migrationWarning="ルートAを保存できません。端末の空き容量と他の画面での編集を確認して開き直してください。";
+  }
+}
 render();
+if(migrationWarning){const p=document.createElement("p");p.className="alert";p.textContent=migrationWarning;app.before(p)}
 import("../personal-cloud-sync.mjs?v=62").then(({mountPersonalSync})=>mountPersonalSync({
  scope:"career",
  read:()=>{if(broken||store.getItem(key)!==raw)throw Error("端末データを再読み込みしてください。");return structuredClone(data)},

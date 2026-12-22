@@ -1,12 +1,13 @@
-const cacheName = "career-os-shell-v12-hybrid";
+const cacheName = "career-os-shell-v13-tax-safe-recovery";
 const assets = [
   "../return-nav.js",
   "../personal-cloud-sync.mjs?v=62",
   "./",
   "./index.html",
   "./style.css?v=9",
-  "./app.js?v=12",
+  "./app.js?v=13",
   "./model.js?v=12",
+  "./tax-route.js?v=1",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
