@@ -1,29 +1,6 @@
 'use strict';
 (()=>{
-const KEY='management-daily-guide-v1', CACHE_KEY='daily-guide-agenda-2';
-const GROUPS=[
-['学習・英語',[
-['Study OS','今日の予定・実績','./'],
-['USCPA Word Lab','英単語・復習','https://42dkp7m842-ui.github.io/uscpa-wordlab/'],
-['USCPA Knowledge Lab','論点・弱点整理','https://42dkp7m842-ui.github.io/uscpa-knowledge-lab/'],
-['簿記論演習ツール','問題演習・PDF','https://42dkp7m842-ui.github.io/bookkeeping-lab/'],
-['財務諸表論 理論','理論暗記','https://42dkp7m842-ui.github.io/zaim-theory-lab/'],
-['国税徴収法 Knowledge Lab','理論・演習','https://42dkp7m842-ui.github.io/kokucho-knowledge-lab/'],
-['FLUENCY LAB','自然な英会話','https://42dkp7m842-ui.github.io/uscpa-wordlab/fluency/']
-]],
-['習慣・経営',[
-['RHYTHM','習慣の実績','https://42dkp7m842-ui.github.io/the-code/rhythm/'],
-['CAREER OS','長期計画','./career-os/'],
-['Money Plan Lab','資金繰り・家計','https://42dkp7m842-ui.github.io/money-plan-lab/'],
-['THINK DAY','思考・重要な決定','https://think-day-journal-yu.velvetysycamore257.chatgpt.site'],
-['THE CODE','価値観・行動指針','https://42dkp7m842-ui.github.io/the-code/'],
-['MIND CAPITAL','メンタル・実践知識','./thinking-lab/'],
-['Knowledge OS','経済・企業知識','./knowledge-os/']
-]],
-['生活・体験',[
-['Recipe Lab','料理・献立','https://42dkp7m842-ui.github.io/recipe-lab/'],
-['LIFE PORTFOLIO','趣味・体験','https://42dkp7m842-ui.github.io/life-portfolio/']
-]]];
+const {KEY,CACHE_KEY,GROUPS,pad,key,date,day,shift,week,days,short,dow,stamp,validDate,validTime,clock,mins,hm,dur,obj,arr,str,linkOK,fmtModes,labels,reasons,blank,defaultPlan,normalize,readRhythm}=DailyGuideModel;
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={
@@ -47,65 +24,9 @@ const icons={
  bell:'M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20q2 2 4 0'
 };
 const ico=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]||icons.book}"/></svg>`;
-const pad=n=>String(n).padStart(2,'0'), key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),date=k=>new Date(k+'T12:00:00'),day=k=>date(k).getDay();
-const shift=(k,n)=>{const d=date(k);d.setDate(d.getDate()+n);return key(d)};
-const week=k=>shift(k,-((day(k)+6)%7)),days=w=>Array.from({length:7},(_,i)=>shift(w,i));
-const short=k=>+k.slice(5,7)+'/'+ +k.slice(8), dow=k=>'日月火水木金土'[day(k)],stamp=k=>short(k)+'（'+dow(k)+'）';
-const validDate=k=>typeof k==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(k)&&key(date(k))===k;
-const validTime=s=>typeof s==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(s), clock=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
-const mins=s=>validTime(s)?Number(s.slice(0,2))*60+Number(s.slice(3)):0;
-const hm=n=>pad(Math.floor(n/60))+':'+pad(n%60), dur=n=>n>=60?Math.floor(n/60)+'時間'+(n%60?Math.round(n%60)+'分':''):Math.round(n)+'分';
-const obj=v=>!!v&&typeof v==='object'&&!Array.isArray(v),arr=v=>Array.isArray(v)?v:[],str=(x,max=200)=>typeof x==='string'?x.slice(0,max):'';
-const linkOK=t=>{try{if(typeof t!=='string')return false;const a=new URL(t);return a.protocol==='https:'&&!a.username&&!a.password}catch{return false}};
 const apps=GROUPS.flatMap(a=>a[1]),rhURL=apps[7][2];
 const targets={today:'./?guide=today',week:'./?guide=week',night:'./?guide=night',board:'./?guide=board',rhythm:rhURL,money:apps[9][2],rest:apps[15][2]};
-const fmtModes={normal:'通常',minimum:'最低限',rest:'休養'}, labels={done:'通常達成',mini:'最低限達成',skip:'見送り',off:'休養',blank:'記録なし',next:'予定',open:'未完了'};
-const reasons={
- time:['時間が足りない','次の空き時間に最低限だけ取り組む。','minimum'],
- energy:['疲れている','作業を一つに絞り、最低限で切り上げる。','minimum'],
- phone:['スマホが気になる','通知を切り、使わない端末を手の届かない所に置く。','minimum'],
- vague:['始め方に迷う','最初の一手だけ決め、終わるまで他のことは後回しにする。','minimum'],
- change:['予定が変わった','今日の空き時間に開始時刻を移す。','later'],
- health:['体調・休息を優先','今日は休み、次の予定日に戻る。','rest']
-};
 let today=key(new Date()),view='today',shownWeek=week(today),picked=today,study=null,rhythm=null,agenda=null,readProblem=false,stale=false,savedRaw=null,storageOK=true,temporary=false;
-const blank=()=>({version:2,since:today,days:{},plans:{},reviews:{},custom:[]});
-const defaultPlan=()=>({kind:'study',days:[1,2,3,4,5,6],target:25,low:5,cue:'最初の学習枠になったら、教材を開く',time:'',title:'',mini:'',url:'',habit:''});
-const planTypes=['study','custom','rhythm'];
-function normalize(raw){
- const need=c=>{if(!c)throw Error('ガイドのバックアップ形式を確認してください。')};
- need(obj(raw)&&[1,2].includes(raw.version)&&obj(raw.days)&&Array.isArray(raw.custom));
- const out=blank(),v2=raw.version===2;
- if(v2){need(validDate(raw.since)&&obj(raw.plans)&&obj(raw.reviews));out.since=raw.since}
- for(const a of raw.custom){need(obj(a)&&str(a.name).trim()&&linkOK(a.url));out.custom.push({name:str(a.name,80),url:new URL(a.url).href})}
- for(const [k,a] of Object.entries(raw.days)){
-  need(validDate(k)&&obj(a)&&obj(a.marks)&&(a.mode==null||Object.hasOwn(fmtModes,a.mode)));
-  const marks=Object.fromEntries(Object.entries(a.marks).filter(([id,b])=>['focus','plan','close','money','rest','weekly','rhythm'].includes(id)&&b===true));
-  const x={marks,note:str(a.note,4000)};
-  if(a.mode)x.mode=a.mode;
-  if(v2){
-   if(a.result){need(['done','mini','skip'].includes(a.result));x.result=a.result}
-   if(validTime(a.later))x.later=a.later;
-   if(Object.hasOwn(reasons,a.reason))x.reason=a.reason;
-   if(a.timer&&Number.isFinite(a.timer.end)&&Number.isFinite(a.timer.left)&&a.timer.left>=0&&a.timer.left<=14400000)x.timer={end:a.timer.end,left:a.timer.left};
-   if(a.legacy)x.legacy=true;
-  }else{
-   x.legacy=true;
-   if(marks.focus&&a.mode!=='rest')x.result=a.mode==='minimum'?'mini':'done';
-  }
-  out.days[k]=x;
- }
- for(const [k,p] of Object.entries(v2?raw.plans:{})){
-  need(validDate(k)&&obj(p)&&planTypes.includes(p.kind)&&Array.isArray(p.days)&&p.days.length&&p.days.every(d=>Number.isInteger(d)&&d>=0&&d<=6));
-  need(Number.isInteger(p.target)&&p.target>=1&&p.target<=240&&Number.isInteger(p.low)&&p.low>=1&&p.low<=p.target);
-  need((!p.time||validTime(p.time))&&(!p.url||linkOK(p.url)));
-  if(p.kind==='custom')need(str(p.title).trim()&&str(p.mini).trim());
-  if(p.kind==='rhythm')need(str(p.habit)&&str(p.title));
-  out.plans[k]={kind:p.kind,days:[...new Set(p.days)],target:p.target,low:p.low,cue:str(p.cue),time:p.time||'',title:str(p.title),mini:str(p.mini),url:p.url||'',habit:str(p.habit)};
- }
- for(const [k,r] of Object.entries(v2?raw.reviews:{})){need(validDate(k)&&obj(r));out.reviews[k]={step:str(r.step,300),reason:Object.hasOwn(reasons,r.reason)?r.reason:'',saved:str(r.saved,30)}}
- return out;
-}
 let state=blank(),migrate=false;
 try{savedRaw=localStorage.getItem(KEY);if(savedRaw!==null){const parsed=JSON.parse(savedRaw);state=normalize(parsed);migrate=parsed.version===1}}
 catch(e){storageOK=false;readProblem=savedRaw!==null}
@@ -127,91 +48,19 @@ function change(fn,msg=''){
 }
 const editDay=(k=today)=>state.days[k]??={marks:{},note:''};
 const update=(fn,msg)=>change(()=>fn(editDay()),msg);
-const entry=k=>state.days[k]||{marks:{},note:''};
-const plan=k=>state.plans[Object.keys(state.plans).filter(d=>d<=k).sort().at(-1)]||defaultPlan();
-const doc=k=>rhythm?.settings?.kono?.days?.[k]||{};
-const isHoliday=k=>k==='2027-01-01'||k==='2027-01-02';
-const winter=k=>k>='2026-12-29'&&k<='2027-01-04';
-const studyTotal=k=>arr(study?.logs).reduce((n,l)=>n+(l?.date===k&&Number.isFinite(l.minutes)&&l.minutes>0?l.minutes:0),0);
-const weeklyBook=k=>study?.management?.weeks?.[week(k)]||{};
-const boardDay=k=>(day(k)===6&&!isHoliday(k))||k==='2027-01-04';
-const boardRef=k=>k==='2027-01-04'?'2027-01-02':k;
-const linkedHabit=p=>arr(rhythm?.habits).find(h=>h?.id===p.habit);
-const savedHabits=k=>arr(rhythm?.habitLogs).filter(l=>l?.date===k);
-function activeAt(h,k){
- const breaks=arr(h.pausePeriods);
- return (!h.startDate||k>=h.startDate)&&(!h.endDate||k<=h.endDate)&&!(h.active===false&&!breaks.length)&&!breaks.some(p=>p?.start&&k>=p.start&&(!p.end||k<=p.end))
-}
-function habitDue(h,k){
- if(!activeAt(h,k))return false;
- switch(h.frequency){
- case 'weekly':{const from=week(k);return arr(rhythm?.habitLogs).filter(l=>l?.habitId===h.id&&l.date>=from&&l.date<k&&['done','minimum','partial'].includes(l.status)&&Number(l.amount)>0&&Number(l.amount)>=Number(h.minimumTarget??1)).length<Number(h.weeklyTarget??3)}
- case 'weekdays':return day(k)>=1&&day(k)<=5;
- case 'custom':return arr(h.days).map(Number).includes(day(k));
- case 'monthly':{const d=date(k);return d.getDate()===Math.min(Math.max(Number(h.monthDay)||1,1),new Date(d.getFullYear(),d.getMonth()+1,0).getDate())}
- default:return !h.frequency||h.frequency==='daily'
- }
-}
-function habitsFor(k){
- const logs=savedHabits(k);
- return arr(rhythm?.habits).filter(h=>h&&h.id&&str(h.title)&&(habitDue(h,k)||logs.some(l=>l.habitId===h.id))).map(h=>({h,status:logs.find(l=>l.habitId===h.id)?.status||''})).sort((a,b)=>(+b.h.priority||2)-(+a.h.priority||2))
-}
-function studyType(k){
- const s=study?.days?.[k]?.type||study?.dailyPlans?.[k]?.current?.type;
- if(winter(k))return isHoliday(k)?'off':'winter';
- return s||(day(k)===0?'sunday':day(k)===6?'saturday':!study?'':arr(study?.settings?.remoteDays).includes(day(k))?'remote':'office')
-}
-function context(k){
- const x=entry(k),p=plan(k),type=studyType(k),habit=p.kind==='rhythm'?linkedHabit(p):null;
- const act=studyTotal(k),log=habit&&savedHabits(k).find(l=>l.habitId===habit.id);
- let due=p.days.includes(day(k));
- if(p.kind==='study'&&!Object.keys(state.plans).some(d=>d<=k)&&['sundayStudy','weekendAway','winter','saturday'].includes(type))due=true;
- if(isHoliday(k)||p.kind==='study'&&type==='off'||habit&&(!habitDue(habit,k)||log?.status==='rest'))due=false;
- let mode=x.mode||(due?'normal':'rest'),auto='';
- if(k<=today&&k>=state.since&&(due||mode!=='rest')){
-  if(p.kind==='study')auto=act>=p.target?'done':act>=p.low?'mini':'';
-  if(habit)auto=log?.status==='done'?'done':log?.status==='minimum'?'mini':'';
- }
- const result=x.result==='done'||auto==='done'?'done':x.result==='mini'||auto==='mini'?'mini':x.result==='skip'?'skip':'';
- const off=mode==='rest',complete=result==='done'||result==='mini';
- const status=k<state.since&&!state.days[k]?'blank':result||(off?'off':k>today?'next':k===today?'open':state.days[k]?'open':'blank');
- return {p,x,k,due,mode,status,off,complete,auto,result,habit,act,type,planned:!off||complete||result==='skip',counted:k>=state.since||!!state.days[k]}
-}
-function summarize(w){
- const list=days(w).map(context),started=list.filter(c=>c.counted&&c.planned),past=started.filter(c=>c.k<=today);
- const total=started.length,complete=past.filter(c=>c.complete).length,mini=past.filter(c=>c.result==='mini').length;
- const minutes=list.filter(c=>c.k<=today).reduce((n,c)=>n+c.act,0),reasonsCount={};
- for(const c of list)if(c.x.reason)reasonsCount[c.x.reason]=(reasonsCount[c.x.reason]||0)+1;
- const obstacle=Object.keys(reasonsCount).sort((a,b)=>reasonsCount[b]-reasonsCount[a])[0];
- return {list,total,complete,mini,minutes,obstacle,reasonsCount,unknown:past.filter(c=>c.status==='blank').length,skip:past.filter(c=>c.result==='skip').length}
-}
+const {entry,plan,doc,studyTotal,weeklyBook,boardDay,boardRef,linkedHabit,habitsFor,studyType,context,summarize,actionName,isHoliday,winter}=DailyGuideModel.create({
+ get state(){return state},get today(){return today},get study(){return study},get rhythm(){return rhythm}
+});
 
-// Only read the same browser's existing records. Never create a RHYTHM database.
-async function readRhythm(){
- let fallback=null;
- try{fallback=JSON.parse(localStorage.getItem('rhythm-life-fallback-v1'))}catch{}
- try{
-  if(!window.indexedDB)return fallback;
-  if(indexedDB.databases&&!(await indexedDB.databases()).some(db=>db.name==='rhythm-life-db'))return fallback;
-  const data=await new Promise(resolve=>{
-   let settled=false;const finish=x=>{if(!settled){settled=true;clearTimeout(limit);resolve(x)}};
-   const limit=setTimeout(()=>finish(null),2400),open=indexedDB.open('rhythm-life-db');
-   open.onupgradeneeded=()=>{open.transaction.abort();finish(null)};
-   open.onblocked=open.onerror=()=>finish(null);
-   open.onsuccess=()=>{
-    const db=open.result;
-    try{
-     if(settled||!db.objectStoreNames.contains('documents'))return finish(null);
-     const tx=db.transaction('documents','readonly'),req=tx.objectStore('documents').get('primary');
-     req.onsuccess=()=>finish(req.result);req.onerror=tx.onabort=()=>finish(null)
-    }catch{finish(null)}finally{db.close()}
-   }
-  });return data||fallback
- }catch{return fallback}
-}
 function readStudy(){
  try{const x=JSON.parse(localStorage.getItem('study-os-local-v1'));study=Array.isArray(x?.logs)&&Array.isArray(x?.tasks)?x:null}catch{study=null}
- try{const x=JSON.parse(sessionStorage.getItem(CACHE_KEY));agenda=study&&x?.day===today&&obj(x.weeks)?x:null}catch{agenda=null}
+ agenda=null;
+ for(const store of ['localStorage','sessionStorage']){
+  try{
+   const x=JSON.parse(window[store].getItem(CACHE_KEY));
+   if(study&&x?.day===today&&obj(x.weeks)){agenda=x;break}
+  }catch{}
+ }
 }
 function slotsFor(k){
  const cached=agenda?.weeks?.[week(k)]?.days?.[k];
@@ -241,11 +90,6 @@ function routine(k){
  return lines
 }
 const scheduleLabel={office:'出社',remote:'在宅勤務',saturday:'自宅学習',sunday:'日曜',weekendAway:'外出学習',sundayStudy:'自宅学習',winter:'年末年始',off:'休養日',holiday:'祝日'};
-function actionName(p,low=false,h=linkedHabit(p)){
- if(p.kind==='study')return '学習を'+(low?p.low:p.target)+'分進める';
- if(p.kind==='rhythm'&&h){const amount=low?h.minimumTarget:h.normalTarget;return str(h.title)+(amount?'　'+amount+str(h.unit,12):'')}
- return low?p.mini:p.title
-}
 function firstUrl(p){return p.kind==='study'?targets.today:p.kind==='rhythm'?targets.rhythm:p.url}
 function appLabel(url){return url===targets.today?'Study OS':(allApps().find(a=>appURL(a[2])===appURL(url))?.[0]||'アプリ')}
 const btn=(label,action,cls='btn',extra='')=>`<button type="button" class="${cls}" data-do="${action}" ${extra}>${label}</button>`;
@@ -358,9 +202,10 @@ function habitCard(){
 function todayView(){
  const d=date(today),c=context(today),hint=returnHint(c)+reminder();
  const reason=c.x.reason?reasons[c.x.reason]:null;
+ const next=str(study?.dayNotes?.[today]?.next,4000);
  return `<div class="between title"><h1>${d.getMonth()+1}月${d.getDate()}日<span>${dow(today)}曜日</span></h1><div class="switch" role="group" aria-label="今日の過ごし方">${Object.entries(fmtModes).map(([k,v])=>btn(v,k,'',`aria-pressed="${c.mode===k}"`)).join('')}</div></div>
  <div class="columns today"><div class="stack">${hero()}${hint||reason?'<div class="stack">'+hint+(reason?box('つまずき · '+reason[0],reason[1]):'')+'</div>':''}${ritualsCard()}</div>
- <div class="stack">${weekCard()}${habitCard()}<section class="panel footer-card"><div class="between"><h2>明日へのメモ</h2>${btn(ico('edit')+' '+(c.x.note?'編集':'一言残す'),'note','text-btn')}</div><p class="minor pre">${esc(c.x.note||'明日の最初の一歩を決めておくと、ここに残せます。')}</p></section></div></div>`
+ <div class="stack">${weekCard()}${habitCard()}<section class="panel footer-card"><div class="between"><h2>明日へのメモ</h2>${btn(ico('edit')+' '+(c.x.note?'編集':'一言残す'),'note','text-btn')}</div><p class="minor pre">${esc(c.x.note||'明日の最初の一歩を決めておくと、ここに残せます。')}</p>${next&&next!==c.x.note?box('日報で決めた一歩',next):''}</section></div></div>`
 }
 
 
@@ -377,7 +222,7 @@ function recent(){
 }
 function detailDay(k){
  const c=context(k),{p,x,status,act,mode,off}=c,slots=slotsFor(k);
- const title=off&&!c.complete?'休養日':actionName(p,status==='mini'||mode==='minimum');
+ const title=off&&!c.complete?'休養日':actionName(p,status==='mini'||mode==='minimum'&&!c.complete);
  const cue=p.cue||c.habit?.cue||doc(k).cue;
  const records=[scheduleLabel[c.type],k<=today&&study?'学習 '+dur(act):'',x.legacy?'旧版の記録':''].filter(Boolean).join('　·　');
  const line=t=>`<div class="entry"><span class="time">${esc(t.start)}<br>${esc(t.end)}</span><div class="grow"><b>${esc(t.title||t.subject||'学習')}</b>${t.title&&t.subject?'<small>'+esc(t.subject)+'</small>':''}</div>${t.done?dot('done'):''}</div>`;
@@ -389,13 +234,14 @@ function detailDay(k){
  ${x.note?'<div class="padtop">'+box('翌日へのメモ',x.note)+'</div>':''}
  ${k>=today?'<div class="actions padtop">'+(k===today?goto('#today','今日に戻る','btn soft'):btn('この日だけ調整','adjust','btn soft',`data-day="${k}"`))+'</div>':''}
  <div class="divider"></div><div class="between"><h3>Study OS の学習枠</h3>${goto(targets.week+'&date='+k,'予定を開く '+ico('arrow'),'text-btn')}</div>
- ${slots.length?slots.slice(0,3).map(line).join('')+(slots.length>3?'<details><summary>残り '+(slots.length-3)+'件</summary>'+slots.slice(3).map(line).join('')+'</details>':''):'<p class="minor">参照できる学習枠はありません。Study OSの予定を開くと、同じタブで時間割を確認できます。</p>'}</section>`
+ ${slots.length?slots.slice(0,3).map(line).join('')+(slots.length>3?'<details><summary>残り '+(slots.length-3)+'件</summary>'+slots.slice(3).map(line).join('')+'</details>':''):'<p class="minor">参照できる学習枠はありません。週間アプリでこの日の予定を開いてください。</p>'}</section>`
 }
 function weekView(){
  const w=shownWeek,s=summarize(w),thisWeek=week(today),future=w>thisWeek,current=w===thisWeek;
  const book=weeklyBook(w),goal=book.goal||book.instruction||rhythm?.settings?.kono?.weeks?.[w]?.theme;
  const budget=book.revised??book.initial??agenda?.weeks?.[w]?.budget;
  const r=state.reviews[w],problem=s.obstacle,prior=state.reviews[shift(w,-7)]?.step;
+ const next=str(book.weeklyReport?.plan||book.plan,4000);
  const intro=current?'今週':w===nextWeek()?'来週':w===shift(thisWeek,-7)?'先週':w.slice(0,4)+'年';
  const focusDay=current?today:w,p=plan(focusDay),planDay=future?w:nextWeek();
  return `<div class="between title"><h1>${intro}<span>${span(w)}</span></h1><div class="row tight">
@@ -409,7 +255,7 @@ function weekView(){
  ${prior?'<div class="padtop">'+box('先週決めた一歩',prior)+'</div>':''}</section>
  ${detailDay(picked)}
  </div><div class="stack"><section class="panel">
- <div class="between"><h2>週間計画</h2>${goto(targets.week+'&date='+focusDay,'Study OS '+ico('arrow'),'text-btn')}</div>
+ <div class="between"><h2>週間計画</h2>${goto(targets.week+'&date='+picked,'Study OS '+ico('arrow'),'text-btn')}</div>
  ${goal?box('週の目標',goal):'<p class="minor">曜日と開始のきっかけを決めておくと、毎週の予定に反映されます。</p>'}
  ${Number.isFinite(budget)?`<div class="between padtop"><small>学習予算${book.revised==null&&book.initial==null?'（仮）':''}</small><b>${dur(budget)}</b></div>`:''}
  <div class="padtop"><small>${future?'この週':'来週'}の習慣</small><h3>${esc(actionName(plan(planDay)))}</h3><p class="minor">${dayNames(plan(planDay).days)}　${esc(plan(planDay).time)}</p></div>
@@ -417,6 +263,7 @@ function weekView(){
  ${future?'':`<section class="panel"><div class="between"><h2>週の振り返り</h2>${r?pill('保存済み','good'):''}</div>
  <p class="minor">${problem?esc('多かったつまずき　'+reasons[problem][0]+'（'+s.reasonsCount[problem]+'日）'):'続けられた工夫や、次に変えたいことを一つだけ決めます。'}</p>
  ${r?'<div class="padtop">'+box('次の週に試すこと',r.step)+'</div>':''}
+ ${next&&next!==r?.step?'<div class="padtop">'+box('週報の来週の予定',next)+'</div>':''}
  ${btn(r?'振り返りを編集':'次の一歩を決める','review','btn full padtop')}
  ${goto(targets.board+'&date='+w,'週次経営会議を開く '+ico('arrow'),'text-btn full padtop')}</section>`}
  ${recent()}</div></div>`
@@ -543,19 +390,27 @@ function noteForm(){
  openSheet('明日へのメモ',`<form id="note-form" class="stack"><label>明日、何をしたら何を始める？<textarea rows="4" maxlength="4000" name="note" placeholder="例　朝食後にFARの前回間違えた1問を解く。">${esc(entry(today).note)}</textarea></label><p class="minor">明日の「今日」に表示します。空欄で保存するとメモを消せます。</p>${submit('メモを保存')}</form>`)
 }
 function settings(){
+ let pref={};
+ try{pref=JSON.parse(localStorage.getItem('personal-os-sync-v1:study'))||{}}catch{}
+ const syncStatus=pref.enabled?'自動同期の設定はオンです。':'自動同期の設定はオフです。';
+ const last=str(pref.lastSync,60);
  openSheet('連携・使い方・保存',`<div>
  <div class="between"><h3>このブラウザの記録</h3>${btn(ico('renew')+' 再読込','refresh','text-btn')}</div>
  <div class="entry"><div class="grow">${goto(targets.today,'Study OS '+ico('arrow'),'big-link')}<small>学習時間・日報・週報・学習枠</small></div>${pill(study?'参照中':'未連携',study?'good':'')}</div>
  <div class="entry"><div class="grow">${goto(targets.rhythm,'RHYTHM '+ico('arrow'),'big-link')}<small>習慣・開始のきっかけ・達成記録</small></div>${pill(rhythm?'参照中':'未連携',rhythm?'good':'')}</div></div>
- <p class="minor">同じブラウザの保存領域にある記録だけを読みます。未連携なら上のリンクからアプリを開き、記録を確認して戻ってください。ホーム画面版とSafariでは保存領域が分かれる場合があります。</p>
+ <p class="minor">週間アプリとこのガイドは同じブラウザの保存領域で連携します。ホーム画面版とSafariで記録が異なる場合は、週間アプリの「ガイド」から開いてください。RHYTHMはこの端末の記録を参照します。</p>
+ <section class="stack"><div><h3>端末間のクラウド同期</h3>
+ <p class="minor">${syncStatus}${last?' 週間アプリの最終同期　'+esc(last):''}</p>
+ <p class="minor">両端末の週間アプリで同じアカウントを使います。ガイドの目標、達成、翌日へのメモ、週の振り返りも一緒に同期します。ガイドだけを開いている間は端末に保存し、週間アプリを開いている間に同期します。</p></div>
+ ${goto('./?guide=sync','週間アプリで同期を確認 '+ico('arrow'),'btn full')}</section>
  <div><details><summary>朝・日中・夜の使い方</summary>
  <p class="minor">朝は「今日」の一番上を確認。変更から習慣、曜日、時刻を選べます。最初は月〜土の学習25分、最低限は5分です。日曜は休養が基本です。</p>
  <p class="minor">予定が崩れたら「今は難しい」を押し、量や時刻を変えます。休養は集計対象外、見送りは未達として残ります。タイマーと再開時刻は画面上の目安です。通知や自動記録はありません。</p>
  <p class="minor">夜は明日へのメモを一つ。週末は「週間」で実行日を確認し、来週の工夫を一つ保存します。「アプリ」で自分のリンクを追加できます。</p></details>
- <details><summary>達成の数え方</summary><p class="minor">利用開始からの対象日と旧版の記録日を月〜日ごとに集計します。最低限の達成も1日です。補助チェックは別に扱います。</p><p class="minor">学習はStudy OSの実績合計、RHYTHMは選択した習慣の達成・最低限を反映します。参照値は元の記録に合わせて変わります。ガイドの手動記録は元アプリに書き込まれません。</p><p class="minor">時間割はStudy OSから戻ったときの同じタブの情報、または保存済みの計画を表示します。最新の変更は元アプリで確認してください。</p></details></div>
- <section class="stack"><div><h3>ガイドのバックアップ</h3><p class="minor">ガイドの記録・設定・追加リンクはこの端末に保存されます。端末間同期はありません。別の端末へ移すにはJSONを使います。ほかのアプリの記録は含まれません。</p></div>
+ <details><summary>達成の数え方</summary><p class="minor">利用開始からの対象日と旧版の記録日を月〜日ごとに集計します。最低限の達成も1日です。補助チェックは別に扱います。</p><p class="minor">学習はStudy OSの実績合計、RHYTHMは選択した習慣の達成・最低限を反映します。参照値は元の記録に合わせて変わります。手動の達成は週間アプリにも表示します。学習時間やRHYTHMの実績は増えません。</p><p class="minor">週間アプリから学習枠と実績を読み込みます。日報と週報には、ガイドに保存したメモや次の一歩を追加できます。</p></details></div>
+ <section class="stack"><div><h3>ガイドのバックアップ</h3><p class="minor">追加リンクとタイマーは端末ごとに保存します。ガイド専用JSONは追加リンクも含む控えです。復元後は同期する内容も変わります。</p></div>
  ${btn(readProblem?'読み込めなかったデータを書き出す':'JSONを書き出す','export','btn secondary full')}
- <label>ガイドのJSONを復元<input id="import" type="file" accept=".json,application/json"></label></section><small>DAILY GUIDE　2.0</small>`)
+ <label>ガイドのJSONを復元<input id="import" type="file" accept=".json,application/json"></label></section><small>DAILY GUIDE　2.1</small>`)
 }
 function exportJSON(){
  const link=document.createElement('a');
@@ -707,7 +562,7 @@ async function refresh(){
  if(before||rhythm)render()
 }
 window.addEventListener('hashchange',()=>{if(sheet.open)sheet.close();render();window.scrollTo(0,0);$('main').focus({preventScroll:true})});
-window.addEventListener('storage',e=>{if(!e.key||[KEY,'study-os-local-v1','rhythm-life-fallback-v1'].includes(e.key))refresh()});
+window.addEventListener('storage',e=>{if(!e.key||[KEY,CACHE_KEY,'study-os-local-v1','rhythm-life-fallback-v1'].includes(e.key))refresh()});
 window.addEventListener('pageshow',e=>{if(e.persisted&&!checkDate())refresh()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!checkDate())refresh()});
 setInterval(()=>{
@@ -720,6 +575,13 @@ setInterval(()=>{
  }
  if(lastMinute!==clock()){lastMinute=clock();if(view==='today'&&!sheet.open&&(entry(today).later||slotsFor(today).length))render()}
 },1000);
+if(location.hash.startsWith('#week=')){
+ const target=location.hash.slice(6);
+ if(validDate(target)&&target>=shift(today,-730)&&target<=shift(today,35)){
+  picked=target;shownWeek=week(target)
+ }
+ history.replaceState(null,'','#week')
+}
 if((migrate||savedRaw===null)&&storageOK)persist();
 refresh();
 if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});

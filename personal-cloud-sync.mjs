@@ -45,7 +45,10 @@ export function mountPersonalSync(adapter){
  make("summary","端末同期・クラウドバックアップ").style.cssText="min-height:44px;cursor:pointer;align-content:center;font-weight:700";
  const status=make("p","未接続：端末内保存を継続");status.setAttribute("role","status");status.setAttribute("aria-live","polite");
  make("small","上部のクラウド確認で別端末の変更を確認できます。自動同期中は端末に未同期の変更がない場合だけ安全に取り込みます。");
- make("small","復旧時は両端末の自動同期を停止し、iPhoneの正しいデータをJSON保存 → iPhoneで端末優先 → iPadでクラウド優先 → 両端末確認後に自動同期再開。同期対象はこのアプリのみ。無料枠内、1回の本文上限3 MiB。");
+ if(scope==="study"&&adapter.beforePush){
+  make("p","ガイドの目標・達成・メモ・週の振り返りも一緒に同期します。ガイドで変更した後は、自動同期を有効にした週間アプリをオンラインで開いてください。").className="dg-cloud-info";
+  make("small","両端末で同じアカウントを使い、初回は最新の記録がある端末から同期します。どちらかを優先すると、両アプリの記録が対象になります。上書きする前に双方のJSONを保存してください。同期できる容量は合計3 MiBまでです。");
+ }else make("small","復旧時は両端末の自動同期を停止し、iPhoneの正しいデータをJSON保存 → iPhoneで端末優先 → iPadでクラウド優先 → 両端末確認後に自動同期再開。同期対象はこのアプリのみ。無料枠内、1回の本文上限3 MiB。");
  const email=make("input");email.type="email";email.placeholder="Firebaseのメールアドレス";email.autocomplete="username";email.setAttribute("aria-label","メールアドレス");
  const pwd=make("input");pwd.type="password";pwd.placeholder="パスワード";pwd.autocomplete="current-password";pwd.setAttribute("aria-label","パスワード");
  const buttons=make("div");buttons.style.cssText="display:grid;gap:8px;margin-top:10px";
@@ -115,10 +118,10 @@ export function mountPersonalSync(adapter){
  }
  async function readRemote(tx,meta,part){const snap=await tx.get(meta);if(!snap.exists())return null;const h=snap.data();if(h.schema!==1||typeof h.revision!=="string"||!Number.isInteger(h.parts)||h.parts<1||h.parts>40||!Number.isInteger(h.bytes)||h.bytes<0||h.bytes>LIMIT)throw Error("クラウド形式が不正です");
  const docs=await Promise.all(Array.from({length:h.parts},(_,i)=>tx.get(part(i))));const pieces=docs.map(x=>{if(!x.exists()||typeof x.data().text!=="string")throw Error("クラウドの一部が欠損しています");return x.data().text});const text=pieces.join("");if(bytes(text)!==h.bytes)throw Error("クラウドの容量情報が一致しません");const value=JSON.parse(text);adapter.validate(value);return {revision:h.revision,hash:await digest(value),value,pieces}}
- function put(tx,meta,part,local,remote){const pieces=split(local.text);if(pieces.length>40)throw Error("分割数が上限を超えました");for(let i=0;i<pieces.length;i++)if(pieces[i]!==remote?.pieces[i])tx.set(part(i),{text:pieces[i]});for(let i=pieces.length;i<(remote?.pieces.length||0);i++)tx.delete(part(i));const revision=crypto.randomUUID();tx.set(meta,{schema:1,revision,parts:pieces.length,bytes:bytes(local.text),updatedAt:sdk.serverTimestamp()});return {revision,hash:local.hash}}
+ function put(tx,meta,part,local,remote){adapter.beforePush?.(local.value,remote?.value);const pieces=split(local.text);if(pieces.length>40)throw Error("分割数が上限を超えました");for(let i=0;i<pieces.length;i++)if(pieces[i]!==remote?.pieces[i])tx.set(part(i),{text:pieces[i]});for(let i=pieces.length;i<(remote?.pieces.length||0);i++)tx.delete(part(i));const revision=crypto.randomUUID();tx.set(meta,{schema:1,revision,parts:pieces.length,bytes:bytes(local.text),updatedAt:sdk.serverTimestamp()});return {revision,hash:local.hash}}
  function complete(b,enabled=true){remoteHint=b.revision;lastHintAttempt=b.revision;const at=new Date().toLocaleString("ja-JP");persist({...pref,enabled,base:b,lastSync:at});pending=null;message("同期済み · "+at+(enabled?"":"（自動同期停止中。両端末を確認後、再開してください）"))}
  async function saveSafety(localValue,remoteValue,direction){const record={at:new Date().toISOString(),device:pref.deviceName||"未設定",direction,local:localValue,remote:remoteValue};const history=await snapshotDB(scope+":history")||[];await snapshotDB(scope+":history",[record,...history].slice(0,3));await snapshotDB(scope,record);persist({...pref,lastBackup:new Date().toLocaleString("ja-JP")})}
- function summary(v){if(!v)return "なし";return Object.entries(v).filter(([,value])=>Array.isArray(value)).map(([key,value])=>key+":"+value.length+"件").slice(0,12).join(" / ")||"登録データあり"}
+ function summary(v){if(!v)return "なし";return (v.dailyGuide?"ガイド記録 "+Object.keys(v.dailyGuide.days).length+"日 / ":"")+Object.entries(v).filter(([,value])=>Array.isArray(value)).map(([key,value])=>key+":"+value.length+"件").slice(0,12).join(" / ")||"登録データあり"}
  async function forceSync(mode){
   if(busy||booting||!user)return;if(!navigator.onLine)throw Error("オンラインで実行してください");if(!adapter.safe()||(mode==="pull"&&!canPull()))throw Error("入力・学習・報告書を保存してから同期してください");if(auth.currentUser?.uid!==ownerUid)throw Error("ログイン状態が変わりました");
   busy=true;draw();try{const l=await local(),{meta,part}=refs();const r=await sdk.runTransaction(db,tx=>readRemote(tx,meta,part));if(mode==="pull"&&!r)throw Error("クラウドデータがありません");if(mode==="push"&&adapter.empty(l.value))throw Error("空データの送信は禁止されています");
@@ -172,6 +175,6 @@ export function mountPersonalSync(adapter){
  }
  function tick(){if(document.visibilityState!=="visible")return;if(pending?.kind==="pull"&&pref.enabled&&!busy&&canPull()&&adapter.autoPull()){resolvePending("pull",true).catch(fail);return}sync(false).catch(fail)}
  function changed(){clearTimeout(timer);timer=setTimeout(tick,1500)}
- window.addEventListener("online",tick);window.addEventListener("focus",tick);document.addEventListener("visibilitychange",tick);window.addEventListener("personal-os-saved",changed);setInterval(tick,120000);
+ window.addEventListener("online",tick);window.addEventListener("focus",tick);document.addEventListener("visibilitychange",tick);window.addEventListener("personal-os-saved",changed);if(scope==="study")window.addEventListener("personal-guide-saved",changed);setInterval(tick,120000);
  if(pref.enabled||pref.base){booting=true;init().then(()=>{if(auth.currentUser?.uid===ownerUid){user=auth.currentUser;epoch++;watchRemote();message(pref.enabled?"接続済み：自動同期有効":"接続済み：自動同期停止中。同期方向を選択してください。")}else message("再ログインしてください")}).catch(fail).finally(()=>{booting=false;draw();tick()})}
 }
