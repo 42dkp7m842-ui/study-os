@@ -141,11 +141,11 @@ test('Daily bookkeeping is tracked by occurrence. No double booking or double co
  r("record(rows().find(r=>r.pickId),'実施済');refresh('2026-12-29T07:20:00')");
  assert.equal(r("Replan.snapshot().list.some(x=>x.id==='studying-boki'&&x.from==='2026-12-28')"),false);
 });
-test('All versioned scripts/styles and the v87 manual are in the offline release',()=>{
+test('All versioned scripts/styles and the v87.1 manual are in the offline release',()=>{
  const worker=read('sw.js');
- assert.match(html,/id="embedded-user-guide"[\s\S]+2026年12月28日 更新 · v87/);
+ assert.match(html,/id="embedded-user-guide"[\s\S]+2026年12月28日 更新 · v87\.1/);
  for(const [,url] of html.matchAll(/(?:src|href)="(\.\/[^"]+\.(?:css|js)\?v=[^"]+)"/g))assert.ok(worker.includes("'"+url+"'"),url);
- assert.match(worker,/study-os-v87-/);
+ assert.match(worker,/study-os-v87-1-/);
 });
 
 test('Approved carryover is independent of a later booking. Unapproved imports are never assigned',()=>{
@@ -303,4 +303,18 @@ test('Held tasks can be released and prioritized. A short bulk assignment today 
  assert.ok(r("const b=Recovery.batch([k],'today',Replan.snapshot(),{[k]:15});Recovery.commitBatch(b)"));
  assert.ok(r("const row=rows().find(x=>x.pickId);row&&Replan.undo(row.pickId)"));
  assert.ok(r("rolloverValidRows(today(),rows())"));
+});
+
+test('Starting late keeps the unstudied amount separate from the minutes available before a break',()=>{
+ const r=boot('2027-01-11T06:45:00');
+ assert.equal(r("Study.next(today()).left"),50);
+ assert.ok(r("$('app').innerHTML.includes('未実施 50分 · 枠内であと5分')"));
+ r("Recovery.start('06:00')");
+ assert.equal(r('state.focusDraft.minutes'),5);
+ r("when='2027-01-11T06:46:00';$('duration').value=5;beginFocus()");
+ assert.equal(r('Number($("duration").value)'),4);
+ assert.ok(r('!state.timer'));
+ r('beginFocus()');
+ assert.equal(r('state.timer.target'),4);
+ assert.equal(r('state.logs.length'),0);
 });
