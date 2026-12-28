@@ -393,3 +393,59 @@ body:not([data-view=board]):not([data-view=night]) #embedded-user-guide{order:2}
 .replan .replan-apply:disabled{opacity:.55}
 .replan :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:370px){.replan-controls{grid-template-columns:minmax(0,1fr)}}
+
+/* The daily schedule, recovery sheet and study details share the same controls. */
+.restore-bar,.rec-links,.guide-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+.restore-bar{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);margin:0 0 12px}
+:root[data-theme] .restore-bar button.secondary{min-width:0;background:var(--panel);border:1px solid var(--edge);color:var(--text);display:flex;align-items:center;justify-content:space-between;text-align:left;font-size:14px;padding:12px;line-height:1.4}
+:root[data-theme] .restore-bar button:first-child{background:var(--active-bg);color:var(--active-text)}
+.restore-bar button span:last-child{font-size:21px}
+.restore-bar small,.rec-check small,.study-grid small{display:block;font-size:11px;font-weight:500;margin-top:4px;color:var(--sub)}
+.restore-bar small{color:inherit}
+.study-pace,.rec-body,.study-trail,.rec-manage{overflow-wrap:anywhere;min-width:0}
+.study-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.study-grid>div,.study-trail,.rec-lines>div{background:var(--inset);border-radius:9px;padding:10px 12px}
+.study-grid b{display:block;margin:5px 0 0;font-size:20px;font-weight:650;color:var(--text);font-variant-numeric:tabular-nums}
+.study-grid.compact{grid-template-columns:repeat(2,minmax(0,1fr))}
+.study-trail{margin:10px 0}
+.study-trail>div,.rec-book,.rec-flags{display:flex;gap:6px;align-items:center;justify-content:space-between;font-size:13px;padding:7px 0;border-bottom:1px solid var(--edge)}
+.study-trail strong{text-align:right;min-width:0;flex:1}
+.study-trail small{display:block;margin-top:8px}
+.study-alert{display:block;font-weight:650;margin:6px 0;color:var(--link)}
+.study-balance p{font-size:14px;line-height:1.7}
+:root[data-theme] .rec-body :is(button,select),:root[data-theme] .guide-quick button{font-size:13px;line-height:1.4;min-width:0;padding:9px 10px;min-height:44px}
+:root[data-theme] .rec-body .rec-apply{margin:12px 0;width:100%;min-height:48px;font-size:15px}
+:root[data-theme] .rec-body button:disabled{opacity:.55}
+:root[data-theme] .guide-quick button{font-size:12px}
+.rec-body input[type=search]{width:100%}
+.rec-manage{margin-top:10px}
+.rec-manage summary{cursor:pointer;font-weight:650;font-size:14px;padding:13px 0}
+.rec-manage details{border-bottom:1px solid var(--edge);padding:0}
+:root[data-theme] .rec-check{margin:0;min-height:56px;display:grid;align-items:center;grid-template-columns:24px minmax(0,1fr) auto;gap:9px;padding:9px 2px;color:var(--text);font-size:14px}
+.rec-check b{font-variant-numeric:tabular-nums;font-size:13px}
+:root[data-theme] .rec-check input[type=checkbox]{appearance:auto;accent-color:var(--accent);margin:0;min-height:20px;height:20px;width:20px}
+.rec-body .rec-book button{flex:none}
+.rec-lines>div{display:grid;gap:3px;margin-bottom:6px;font-size:14px}
+.rec-lines span{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.rec-dock{position:sticky;bottom:0;z-index:2;background:var(--panel);border-top:1px solid var(--edge);padding:6px 0 10px}
+.rec-flags{flex-wrap:wrap;border:none}
+.rec-flags b{margin-right:auto;font-size:12px}
+.recovery-sheet [role=alert]:not(:empty){padding:10px;border:1px solid var(--edge);border-radius:8px;font-size:14px;position:sticky;bottom:0;z-index:4;color:var(--text);background:var(--inset)}
+.guide-quick:empty{display:none}
+.guide-quick{margin-top:6px}
+.guide-quick button:only-child{grid-column:1/-1}
+.night-preview{font-size:14px;line-height:1.5}
+@media(max-width:560px){.study-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){
+ :root[data-theme] .restore-bar button.secondary{font-size:12px;padding:10px 7px}
+ .restore-bar small{font-size:10px}
+ .rec-flags{gap:3px}
+ :root[data-theme] .rec-flags button.secondary{font-size:12px;padding:6px}
+}
+
+:root[data-theme] .rec-amount{display:grid;grid-template-columns:minmax(0,1fr) 74px auto;gap:8px;align-items:center;font-size:14px;color:var(--text);margin:12px 0}
+.rec-amount small{display:block;color:var(--sub);margin-top:4px}
+.rec-amount input{min-width:0;width:100%;font-size:16px}
+.rec-body :is(.rec-amount,.rec-book,.rec-lines,.rec-check){overflow-wrap:anywhere}
+.rec-manage .rec-check{scroll-margin-block:66px 162px}
+@media(max-height:510px){.rec-dock{position:static}}

@@ -141,6 +141,7 @@ function routineDay(date){
   }
   if(office||type==='remote')add('work','09:00','18:00','仕事');
   if(office&&date>='2026-11-30'){
+    if(date>='2026-12-28')add('commute-out','08:00','09:00','移動','出勤・移動');
     add('commute-home','18:00','19:00','移動','帰宅・移動');
     if(date<combinedEveningStart)add('evening-routine','19:00','20:00','食事','夕食・家事');
   }
@@ -249,7 +250,7 @@ function storedDayItems(date){
   const items=[...Board.booking(date),...baseDay(date),...events,...moves,...missed].filter(e=>!edits[e.id]).concat(Object.values(edits).filter(e=>!e.deleted&&e.date===date&&!(date>=weekendPatternStart&&date>=today()&&e.origin===date&&e.id.startsWith(date+'/weekend-')&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')&&!baseDay(date).some(x=>x.id===e.id))&&!(date>=combinedEveningStart&&date>=today()&&e.id.startsWith(date+'/study-')&&e.origin===date&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')&&!baseDay(date).some(x=>x.id===e.id))&&!(date>=combinedEveningStart&&date>=today()&&e.id===date+'/bath'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'))).map(e=>{
     if(date>=combinedEveningStart&&date>=today()&&e.id===date+'/evening-routine'&&e.origin===date&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定')){
       const standard=baseDay(date).find(x=>x.id===e.id);
-      return {...e,start:standard.start,end:standard.end,name:standard.name};
+      if(standard)return {...e,start:standard.start,end:standard.end,name:standard.name};
     }
     if(cardioBeforeRoutine(date)&&date>=today()&&e.category==='有酸素運動'&&e.id===date+'/sport'&&e.origin===date&&!e.custom&&!e.manual&&!e.legacy&&!e.actual&&(!e.status||e.status==='予定')){
       const standard=baseDay(date).find(x=>x.id===e.id);
@@ -280,6 +281,8 @@ function storedDayItems(date){
     const routine=items.find(e=>e.id===date+'/evening-routine'&&!e.custom&&!e.manual&&!e.actual&&(!e.status||e.status==='予定'));
     if(routine)routine.name='夕食・家事';
   }
+  const parked=state.recovery87?.parked?.[date];
+  if(parked)for(let i=items.length-1;i>=0;i--)if(parked.some(p=>p.id===items[i].id)&&!items[i].manual&&!items[i].custom&&!items[i].status)items.splice(i,1);
   if(winterBreak(date))return winterRest(date)?items:Nightly.schedule(date,items);
   return scheduleAutomaticRests(date,Nightly.schedule(date,repairBookkeepingOverlap(date,items)));
 }
@@ -584,7 +587,7 @@ function saveTimetableStatus(field){
   if(item){
     const entry=dayItems(date).find(e=>e.id===item);
     if(!entry)return;
-    if(!agendaWrite(()=>{state.agendaEdits[item]={...entry,status:value,fillRemaining:value==='実施済'&&entry.status==='一部実施'};}))state.logs=priorLogs;
+    if(!agendaWrite(()=>{state.agendaEdits[item]={...entry,status:value,fillRemaining:value==='実施済'&&(entry.status==='一部実施'||studyProgress(date,entry,field.dataset.task).actual>0)};}))state.logs=priorLogs;
   }else{
     state.scheduleStatus??={};
     const previous=state.scheduleStatus[key];
@@ -622,15 +625,15 @@ function scheduleRows(date,slots,items=dayItems(date)) {
 }
 function timetable(date,slots){
   const items=dayItems(date),rows=scheduleRows(date,slots,items);
-  const active=[],done=[],now=new Date(),clock=hh(now.getHours()*60+now.getMinutes());let marked=false,highlighted=false;
+  const active=[],done=[],elapsedRows=[],now=new Date(),clock=hh(now.getHours()*60+now.getMinutes());let marked=false,highlighted=false;
   for(const row of rows.sort((a,b)=>a.start.localeCompare(b.start))){
     if(date===today()&&!marked&&row.end>clock){active.push('<p class="now-line">現在 '+clock+'</p>');marked=true}
     let html=row.category?timetableEntry(date,row,items[row.index]):`<div class="exec-gap" ondragover="event.preventDefault()" ondrop="dropAgenda(event,'${date}','${row.start}')"><span>${row.start}–${row.end}</span><small>空き時間 · ${mins(row.end)-mins(row.start)}分</small></div>`;
     const finished=html.includes('data-status="実施済"');
     if(!highlighted&&date===today()&&row.end>clock&&!finished&&row.category&&!['睡眠','休憩'].includes(row.category)){html=html.replace('class="timetable-entry"','class="timetable-entry exec-current"');highlighted=true;}
-    (finished?done:active).push(html);
+    (finished?done:date===today()&&row.end<=clock?elapsedRows:active).push(html);
   }
-  return '<div class="exec-timeline">'+recoveryNotice(date)+(done.length?'<details class="exec-completed"><summary>✓ 完了済み '+done.length+'件</summary>'+done.join('')+'</details>':'')+active.join('')+'</div>';
+  return '<div class="exec-timeline">'+recoveryNotice(date)+(elapsedRows.length?'<details class="exec-completed"><summary>過ぎた時間・未記録 '+elapsedRows.length+'件</summary>'+elapsedRows.join('')+'</details>':'')+(done.length?'<details class="exec-completed"><summary>✓ 完了済み '+done.length+'件</summary>'+done.join('')+'</details>':'')+active.join('')+'</div>';
 }
 
 function execSpecialRow(date,row,action,done){
@@ -654,10 +657,7 @@ function openExecutiveDetail(button){
    add(state.timer?'計測中の画面へ':'学習を開始',()=>{
      if(state.timer)return go('focus');
      selected=data.date;
-     if(data.subject==='簿記論'||data.subject==='財務諸表論'){
-       state.focusDraft={date:data.date,taskId:data.task,subject:data.subject,planStart:data.start,title:data.title};save();go('focus');
-     }else startTimer(data.task,data.subject,data.start);
-     const f=$('duration');if(f)f.value=Math.max(1,Math.min(50,mins(data.end)-mins(data.start)));
+     startTimer(data.task,data.subject,data.start);
    },true);
  }
  for(const [value,label] of [['実施済','✓ 実施済みにする'],['一部実施','◐ 一部実施・実績入力'],['予定','○ 予定に戻す'],['未実施','− 未実施として記録']]){

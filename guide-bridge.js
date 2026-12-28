@@ -55,7 +55,7 @@
  }
  function summary(g,k){
   const href='./daily-guide.html'+(tab==='week'||k!==today()?'#week='+k:'');
-  if(!g)return `<a class="dg-top" href="${href}"><strong>ガイドで最優先の習慣を決める</strong><span aria-hidden="true">›</span></a>`;
+  if(!g)g=M.blank();
   const model=M.create({state:g,today:today(),study:state,rhythm});
   const w=M.week(k),s=model.summarize(w),c=s.list.find(d=>d.k===k);
   const low=c.result==='mini'||(c.mode==='minimum'&&!c.complete);
@@ -70,6 +70,10 @@
   ].filter(([,value])=>value);
   return `<a class="dg-top" href="${href}"><div><div class="dg-eyebrow">ガイド　${M.stamp(k)}　<span>${M.labels[c.status]}</span></div><strong>${esc((time?time+'　':'')+title)}</strong></div>
    <div class="dg-score">${w===weekStart(today())?'今週':'この週'}<b>${s.complete} / ${s.total}日</b></div><span aria-hidden="true">›</span></a>`+
+   (k===today()&&tab==='today'?`<div class="guide-quick">
+     ${!c.complete&&c.p.kind==='study'&&!c.off?`<button class="secondary" type="button" onclick="DailyGuideLink.small()">まず${c.p.low}分</button>`:''}
+     ${c.x.result?'<button class="secondary" type="button" onclick="DailyGuideLink.mark(false)">手動チェックを戻す</button>':!c.complete&&!c.off?'<button class="secondary" type="button" onclick="DailyGuideLink.mark(true)">ガイドの達成を記録</button>':''}
+    </div>`:'')+
    (notes.length?`<details><summary>きっかけ・メモ</summary>${notes.map(([title,text])=>`<small>${title}</small><p>${esc(text)}</p>`).join('')}</details>`:'')
  }
  function report(g){
@@ -171,7 +175,34 @@
    }
   }
  }
- window.DailyGuideLink=Object.freeze({withGuide});
+ function updateDay(change){
+  if(!currentStudy())return;
+  try{
+   const g=M.readGuide()||M.blank(),k=today();
+   const x=g.days[k]??={marks:{},note:''};
+   if(change(x,M.create({state:g,today:k,study:state,rhythm}).context(k))===false)return;
+   localStorage.setItem(M.KEY,JSON.stringify(M.normalize(g)));
+   window.dispatchEvent(new Event('personal-guide-saved'));display()
+  }catch{alert('ガイドを更新できませんでした。既存の記録を確認してください。')}
+ }
+ function reflectMode(i){
+  updateDay((x,c)=>{
+   if(c.p.kind!=='study')return false;
+   x.mode=i===4?'rest':i===2?'minimum':'normal';
+   if(i===4)delete x.later;
+  });
+ }
+ function small(){
+  const r=Study.next(today()),g=M.readGuide()||M.blank();
+  if(!r)return Recovery.open(2);
+  const n=M.create({state:g,today:today(),study:state,rhythm}).context(today()).p.low;
+  startTimer(r.id,r.subject,r.start,n);
+ }
+ function mark(on){
+  if(on&&!confirm('ガイドの習慣を達成として記録しますか？ 学習時間や教材の実績は変わりません。'))return;
+  updateDay((x,c)=>{if(on)x.result=c.mode==='minimum'?'mini':'done';else{delete x.result;delete x.marks.focus}});
+ }
+ window.DailyGuideLink=Object.freeze({withGuide,small,reflectMode,mark});
  document.addEventListener('click',e=>{
   if(e.target.closest('a[href^="./daily-guide.html"]'))capture()
  },true);

@@ -17,13 +17,21 @@ function go(id){positions[tab]=window.scrollY;
  if(id==='today')selected=today();tab=id;render();const opened=openPanels.get(tab+'/'+selected);if(opened)for(const d of panels())d.open=opened.has(panelName(d));scrollTo(0,positions[id]||0)}
 function button(id,label){return `<button class="secondary" onclick="go('${id}')">${label}</button>`}
 function elapsed(t,now=Date.now()){return Math.max(0,(t.pausedAt||now)-t.started-(t.pausedMs||0))}
-function startTimer(id,subject,planStart){if(!state.timer){state.focusDraft={date:selected,taskId:id,subject,planStart,title:planSlots(selected).find(s=>s.date===selected&&s.start===planStart&&s.id===id)?.title};save()}go('focus')}
+function startTimer(id,subject,planStart,limit=50){
+ if(!state.timer){
+  const row=Study.lessons(selected).find(s=>s.start===planStart&&s.id===id);
+  const left=row?Study.progress(row).left:25;
+  if(!left)return alert('この枠は終了しています。時間割から実績を確認してください。');
+  state.focusDraft={date:selected,taskId:id,subject,planStart,title:row?.title,minutes:Math.max(1,Math.min(50,limit,left))};save()
+ }
+ go('focus')
+}
 function beginFocus(){const n=Number($('duration').value);if(!state.focusDraft||state.timer||!Number.isInteger(n)||n<1||n>300)return alert('1〜300分を指定してください');mutate(()=>{state.timer={...state.focusDraft,started:Date.now(),target:n,ready:$('ready').checked,isolated:$('phone').checked};delete state.focusDraft})}
 function pauseFocus(){const t=state.timer;if(!t)return;if(t.pausedAt){t.pausedMs=(t.pausedMs||0)+Date.now()-t.pausedAt;delete t.pausedAt}else{const reason=prompt('中断理由（任意）');if(reason===null)return;t.pausedAt=Date.now();(t.interruptions??=[]).push(reason)}save();render()}
 function stopTimer(){const t=state.timer;if(!t)return;const ms=elapsed(t),n=Math.round(ms/MIN);if(!n&&!confirm('30秒未満のため0分で終了しますか？'))return;const old=state.logs.slice();state.timer=null;state.logs.push({id:uid(),date:t.date||today(),taskId:t.taskId,subject:t.subject,planStart:t.planStart,title:t.title,minutes:n,created:Date.now(),accuracy:null,reason:'',focus:{...t,elapsed:ms,interrupted:Date.now()-t.started-ms}});if(!save()){state.logs=old;state.timer=t}render()}
 function clock(ms){const s=Math.floor(Math.max(0,ms)/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
 function focusClock(){const t=state.timer;return t?clock(elapsed(t))+' 経過'+(t.target?' ／ 残り '+clock(t.target*MIN-elapsed(t)):''):clock((state.breakUntil||0)-Date.now())}
-function focusView(){const t=state.timer;return `<h2>Focus</h2><section class="card"><h3>${esc(t?.title||state.focusDraft?.title||'集中セッション')}</h3>${t?`<strong id="focusClock">${focusClock()}</strong><p>${t.pausedAt?'一時停止中':'計測中'}</p><label>メモ<textarea onchange="state.timer.note=this.value;save()">${esc(t.note||'')}</textarea></label><div class="actions"><button onclick="pauseFocus()">${t.pausedAt?'再開':'一時停止'}</button><button onclick="stopTimer()">終了して記録</button></div>`:state.focusDraft?`<div class="actions">${[5,25,50,90].map(n=>`<button onclick="$('duration').value=${n}">${n}分</button>`).join('')}</div><label>集中時間（分）<input id="duration" type="number" value="${Math.min(50,Math.max(1,(()=>{const f=state.focusDraft,s=planSlots(f.date||selected).find(x=>x.date===(f.date||selected)&&x.start===f.planStart&&x.id===f.taskId);return s?mins(s.end)-mins(s.start):25})()))}"></label><label><input type="checkbox" id="ready">教材を準備した</label><label><input type="checkbox" id="phone">AppBlockの制限を確認し、スマホを手元から離した</label><button onclick="beginFocus()">計測開始</button>`:`${button('today','今日の教材へ')}<button onclick="mutate(()=>state.breakUntil=Date.now()+5*MIN)">5分休憩</button><strong id="focusClock">${focusClock()}</strong>`}</section>${button('music','音楽')}`}
+function focusView(){const t=state.timer;return `<h2>Focus</h2><section class="card"><h3>${esc(t?.title||state.focusDraft?.title||'集中セッション')}</h3>${t?`<strong id="focusClock">${focusClock()}</strong><p>${t.pausedAt?'一時停止中':'計測中'}</p><label>メモ<textarea onchange="state.timer.note=this.value;save()">${esc(t.note||'')}</textarea></label><div class="actions"><button onclick="pauseFocus()">${t.pausedAt?'再開':'一時停止'}</button><button onclick="stopTimer()">終了して記録</button></div>`:state.focusDraft?`<div class="actions">${[5,25,50,90].map(n=>`<button onclick="$('duration').value=${n}">${n}分</button>`).join('')}</div><label>集中時間（分）<input id="duration" type="number" value="${state.focusDraft.minutes||25}"></label><label><input type="checkbox" id="ready">教材を準備した</label><label><input type="checkbox" id="phone">AppBlockの制限を確認し、スマホを手元から離した</label><button onclick="beginFocus()">計測開始</button>`:`${button('today','今日の教材へ')}<button onclick="mutate(()=>state.breakUntil=Date.now()+5*MIN)">5分休憩</button><strong id="focusClock">${focusClock()}</strong>`}</section>${button('music','音楽')}`}
 function moreView(){return `<h2 class="exec-page-title">その他</h2><div class="card exec-menu">${[['strategy','合格戦略・受験ロードマップ'],['music','集中用BGM'],['habits','習慣・ルール'],['settings','設定・バックアップ']].map(([id,l])=>`<button class="secondary" onclick="go('${id}')">${l}<span aria-hidden="true">›</span></button>`).join('')}</div><details class="card"><summary>明日の準備</summary>${tomorrowPrep()}</details>`}
 const defaults=['予定時刻に起床','スマホ使用制限','必須学習完了','筋トレ','有酸素運動','翌日の予定確認','7時間の睡眠','学習環境の準備'].map((name,i)=>({id:'h'+i,name,days:i===3?'256':i===4?'13':'0123456',type:''}));
 function habitList(){return state.habits||defaults}
@@ -51,7 +59,7 @@ function insightsView(){
 }
 function savePrepNote(date,input){
  const notes=(state.dayNotes??={}),previous=notes[date];
- notes[date]={...previous,next:input.value};
+ notes[date]={...previous,next:input.value,...(previous?.nightDraft?{nightDraft:{...previous.nightDraft,next:input.value}}:{})};
  if(!save()){
    if(previous)notes[date]=previous;else delete notes[date];
    input.value=previous?.next||'';
@@ -106,9 +114,9 @@ function metricsPanel(){const r=reportRange(),subjects={},days={},delays=[],sess
 function experimentView(){return `<details class="card"><summary>改善実験</summary>${(state.experiments||[]).map((e,i)=>`<p><b>${esc(e.action)}</b> · ${esc(e.result||'実施中')} <button onclick="finishExperiment(${i})">評価</button></p>`).join('')}<button onclick="addExperiment()">改善策を追加</button></details>`}
 function addExperiment(){if((state.experiments||[]).filter(e=>!e.result).length>=2)return alert('実施中は2件までです');const e={date:today()};for(const [key,label] of Object.entries({target:'改善対象',problem:'問題点',cause:'原因の仮説',action:'具体策',period:'検証期間',measure:'検証指標',before:'改善前の実績'})){const v=prompt(label);if(v===null)return;e[key]=v}if(e.action)mutate(()=>(state.experiments??=[]).push(e))}
 function finishExperiment(i){const result=prompt('改善後の実績と検証結果');if(!result)return;const decision=prompt('判断：継続・修正・中止');if(!['継続','修正','中止'].includes(decision))return;const rule=decision==='継続'&&confirm('If–Thenルールに追加しますか？');mutate(()=>{const e=state.experiments[i];Object.assign(e,{result,decision});if(rule)state.rules=[state.rules,e.action].filter(Boolean).join('\n')})}
-function pacePanel(){const logs=state.logs.filter(l=>l.subject==='FAR'&&l.date>=shift(today(),-27)&&l.date<=today());const pace=loggedMinutes(logs)/4,remaining=state.tasks.filter(t=>t.subject==='FAR'&&t.status!=='done').reduce((n,t)=>n+t.minutes,0);return `<section class="card"><h3>FAR 教材の進捗予測</h3>${paceDetail()}<p>残教材 ${fmt(remaining)} ／ 直近4週間の記録 ${pace?fmt(Math.round(pace))+'／週':'データ不足'}</p>${pace?`<p>同じペースでの完了見込み ${shift(today(),Math.ceil(remaining*7/pace))}</p>`:''}</section>`}
+function pacePanel(){return '<section class="card">'+Study.paceView()+'</section>'}
 function undoRecovery(){const u=state.recoveryUndo;if(!u)return;if(JSON.stringify(state.agendaEdits)!==u.after)return alert('振替後に予定が編集されています。個別編集で調整してください');if(confirm('直前の振替を取り消しますか？'))mutate(()=>{state.agendaEdits=u.before;if(u.previousRecord)state.missedTimes[u.index]=u.previousRecord;else state.missedTimes.pop();delete state.recoveryUndo})}
-function requiredDone(date){const slots=planSlots(date).filter(s=>s.date===date&&['required','material'].includes(s.kind));const results=slots.map(s=>studyProgress(date,s,s.id,state.scheduleStatus?.[lessonStatusKey(date,s)]).status==='実施済');for(const e of dayItems(date).filter(e=>accountingSubjects.includes(e.category)))results.push(studyProgress(date,e,e.category==='簿記論'?'studying-boki':'studying-zai',e.status).status==='実施済');return results.length?results.every(Boolean):null}
+function requiredDone(date){const slots=planSlots(date).filter(s=>s.date===date);const results=slots.map(s=>studyProgress(date,s,s.id,state.scheduleStatus?.[lessonStatusKey(date,s)]).status==='実施済');for(const e of dayItems(date).filter(e=>accountingSubjects.includes(e.category)))results.push(studyProgress(date,e,e.category==='簿記論'?'studying-boki':'studying-zai',e.status).status==='実施済');return results.length?results.every(Boolean):null}
 function phonePanel(){return '<div class="card"><a class="app-launch" href="shortcuts://run-shortcut?name=StudyOS-AppBlock">AppBlockを開く</a></div>'}
 function reviewPeriod(){const key=period+'/'+reportRange().start;return `<details class="card"><summary>期間レビュー</summary>${['計画と実績','未達原因','前回の改善策の結果','次の改善策'].map((s,i)=>`<label>${s}<textarea onchange="state.periodReviews??={};(state.periodReviews['${key}']??={})[${i}]=this.value;save()">${esc(state.periodReviews?.[key]?.[i]||'')}</textarea></label>`).join('')}<label>ChatGPT分析結果<textarea id="analysisJSON"></textarea></label><button onclick="importAnalysis()">分析を保存</button>${(state.periodAI||[]).filter(e=>e.key===key).map(e=>`<details><summary>${esc(e.analysis.summary)}</summary>${Object.values(e.analysis).map(v=>`<p>${esc(v)}</p>`).join('')}<button onclick="useAnalysis('${e.id}')">改善実験へ</button></details>`).join('')}</details>`}
 function importAnalysis(){try{const json=JSON.parse($('analysisJSON').value.trim().replace(/^```(?:json)?\s*|\s*```$/g,''));const analysis={};for(const k of ['summary','cause','action','measure']){if(typeof json[k]!=='string'||!json[k].trim())throw Error();analysis[k]=json[k]}mutate(()=>(state.periodAI??=[]).push({id:uid(),key:period+'/'+reportRange().start,analysis}))}catch{alert('summary・cause・action・measure を含むJSONを指定してください')}}
@@ -152,21 +160,16 @@ function analysisSupplement(){
 
 function allocationStats(){const r=reportRange(),snapshots=(state.missedTimes||[]).filter(x=>x.date>=r.start&&x.date<=r.end&&Number.isFinite(x.uncoveredAfter));const lost=snapshots.reduce((n,x)=>n+x.study,0),recovered=snapshots.reduce((n,x)=>n+Math.max(0,x.study-Math.max(0,x.uncoveredAfter-x.uncoveredBefore)),0);
  return `<section class="card"><h3>復帰案の再配分率</h3><p>${lost?Math.round(100*recovered/lost)+'%（'+recovered+'／'+lost+'分）':'振替前後を比較できる学習記録なし'}</p><small>振替確定時に週間内で割り当てられた割合</small></section>`}
-function milestonePanel(){const active=state.tasks.filter(t=>t.status!=='done'&&t.milestone).sort((a,b)=>a.milestone.localeCompare(b.milestone));return `<details class="card"><summary>教材マイルストーン</summary>${active.map(t=>`<p>${esc(t.milestone)} · ${esc(t.subject)} ／ ${esc(t.path||t.name)} · ${esc(t.priority||'普通')}</p>`).join('')||'教材の編集画面から日付を設定できます。'}</details>`}
-function paceDetail(){const date=today(),tasks=state.tasks.filter(t=>t.subject==='FAR'),logs=state.logs.filter(l=>l.subject==='FAR'&&l.date<=date&&!l.autoKey);
- const completed=tasks.filter(t=>t.status==='done'&&t.minutes>0).map(t=>({plan:t.minutes,actual:logs.filter(l=>l.taskId===t.id).reduce((n,l)=>n+l.minutes,0)})).filter(t=>t.actual>0);
- const ratio=completed.length?completed.reduce((n,t)=>n+t.actual,0)/completed.reduce((n,t)=>n+t.plan,0):1;
- const remaining=tasks.filter(t=>t.status!=='done').reduce((n,t)=>n+Math.max(0,t.minutes*ratio-logs.filter(l=>l.taskId===t.id).reduce((s,l)=>s+l.minutes,0)),0);
- const days=examDays(state.settings.farExam);
- return `<p>残り必要時間の推定 ${fmt(Math.round(remaining))} ／ 必要な週間ペース ${days?Math.ceil(remaining*7/days/60*10)/10+'時間':'期限を確認'}</p><small>${completed.length?'実測のある完了教材 '+completed.length+'件の実測／見積比で補正':'実測のある完了教材が不足。登録済みの見積もりを使用'}</small>`}
+function milestonePanel(){const active=Study.materials().filter(t=>t.status!=='done'&&t.milestone).sort((a,b)=>a.milestone.localeCompare(b.milestone));return `<details class="card"><summary>教材マイルストーン</summary>${active.map(t=>`<p>${esc(t.milestone)} · ${esc(t.subject)} ／ ${esc(t.path||t.name)} · ${esc(t.priority||'普通')}</p>`).join('')||'教材の編集画面から日付を設定できます。'}</details>`}
+function paceDetail(){return Study.paceView(true)}
 function capturePlan(date){
  if(date!==today())return;
  const slots=planSlots(date).filter(s=>s.date===date),oldRollover=state.rolloverPlans?.[date],rollChanged=captureRolloverPlan(date,slots);
- const byTask=slots.filter(s=>s.pickId||['required','material'].includes(s.kind)).map(s=>({id:s.id,subject:s.subject,start:s.start,end:s.end,sourceKey:s.sourceKey}));
+ const byTask=slots.map(s=>({id:s.id,subject:s.subject,start:s.start,end:s.end,sourceKey:s.sourceKey}));
  for(const e of dayItems(date).filter(e=>accountingSubjects.includes(e.category)))byTask.push({id:e.category==='簿記論'?'studying-boki':'studying-zai',subject:e.category,start:e.start,end:e.end,title:e.name});
  const record={type:typeOf(date),tasks:byTask};const previous=state.dailyPlans?.[date];
  if(!rollChanged&&previous&&JSON.stringify(previous.current)===JSON.stringify(record))return;
- state.dailyPlans??={};state.dailyPlans[date]={original:previous?.original||record,current:record};
+ state.dailyPlans??={};state.dailyPlans[date]={...previous,original:previous?.original||record,current:record};
  try{localStorage.setItem(KEY,JSON.stringify(state))}catch{if(previous)state.dailyPlans[date]=previous;else delete state.dailyPlans[date];if(rollChanged){if(oldRollover)state.rolloverPlans[date]=oldRollover;else delete state.rolloverPlans[date]}}
 }
 function planRates(){
@@ -179,7 +182,7 @@ function planRates(){
  const done=Math.min(plan,measured);total+=plan;actual+=done;
  [names[dow(date)],p.original.type,t.start.slice(0,2)+'時台'].forEach((key,i)=>bump(groups[i],key,plan,done))}
  }
- return `<details class="card"><summary>当初の必須枠に対する達成率</summary><p>${total?Math.round(100*actual/total)+'%':'計画履歴が不足しています'}</p><small>当日の画面を開いた時点で保存した必須枠と、その枠に結び付く学習実績を比較します。</small>${groups.map((g,i)=>`<h3>${['曜日別','日程タイプ別','時間帯別'][i]}</h3>${Object.entries(g).map(([k,[p,a]])=>`<p>${esc(i===1?(dayLabels[k]||k):k)}　${Math.round(a*100/p)}%（${a}／${p}分）</p>`).join('')}`).join('')}</details>`
+ return `<details class="card"><summary>当初の予定枠に対する達成率</summary><p>${total?Math.round(100*actual/total)+'%':'計画履歴が不足しています'}</p><small>当日の画面を開いた時点で保存した予定枠と、その枠に結び付く学習実績を比較します。</small>${groups.map((g,i)=>`<h3>${['曜日別','日程タイプ別','時間帯別'][i]}</h3>${Object.entries(g).map(([k,[p,a]])=>`<p>${esc(i===1?(dayLabels[k]||k):k)}　${Math.round(a*100/p)}%（${a}／${p}分）</p>`).join('')}`).join('')}</details>`
 }
 const themeOptions=[['system','端末に合わせる'],['light','ライトモード'],['dark','ダークモード']];
 const systemTheme=window.matchMedia?.('(prefers-color-scheme: dark)');

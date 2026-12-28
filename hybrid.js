@@ -12,7 +12,7 @@ function hybridFarGate(week,now=today()){
  const cutoff=week<now?week:now;
  const logs=state.logs.filter(l=>l.subject==='FAR'&&l.date<cutoff);
  const tasks=state.tasks.filter(t=>t.subject==='FAR');
- const initial=t=>t.status==='done'||logs.filter(l=>l.taskId===t.id&&rolloverInitial(l.title)).reduce((n,l)=>n+(Number(l.minutes)||0),0)>=Math.max(1,Number(t.minutes)||0);
+ const initial=t=>t.status==='done'||(t.initialCompletedOn&&t.initialCompletedOn<cutoff)||logs.filter(l=>l.taskId===t.id&&rolloverInitial(l.title)).reduce((n,l)=>n+(Number(l.minutes)||0),0)>=Math.max(1,Number(t.minutes)||0);
  const ratio=k=>{const all=tasks.filter(t=>t.kind===k);return all.length?all.filter(initial).length/all.length:null};
  const lecture=ratio('lecture'),mcq=ratio('mcq'),tbs=ratio('tbs');
  const scores=logs.filter(l=>Number.isFinite(l.accuracy)&&/ランダム|random|全範囲MCQ/i.test(l.title||'')).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0)).slice(0,5);

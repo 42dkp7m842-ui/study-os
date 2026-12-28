@@ -292,7 +292,7 @@ function rolloverReviewKey(title){return /^(\d+)日後復習(?:｜|$)/.exec(titl
 function rolloverOther(title){return /^(?:章別MCQ・誤答の解き直し|全範囲MCQ・初見と誤答の再テスト|主要TBS・解答手順の再現|弱点再演習|総合演習・誤答の最終確認|理論を白紙から再現|テーマ問題・誤答再演習|過去問・時間を計って答案作成|採点・不足した根拠と語句を書き直す|模試\d+｜)/.test(title||'')}
 function rolloverInitial(title){return !rolloverReviewKey(title)&&!rolloverOther(title)}
 function rolloverSignature(day){
- return JSON.stringify(['v86-completion',weekIntervals(day).filter(s=>s.date===day).map(s=>[s.start,s.end,s.subject,s.kind]),dayItems(day).map(e=>[e.id,e.start,e.end,e.category,e.materialTaskId||'']),state.settings.farExam,state.settings.taxExam,state.settings.examDates?.REG,state.settings.examDates?.TCP]);
+ return JSON.stringify(['v87-recovery',weekIntervals(day).filter(s=>s.date===day).map(s=>[s.start,s.end,s.subject,s.kind]),dayItems(day).map(e=>[e.id,e.start,e.end,e.category,e.materialTaskId||'']),state.settings.farExam,state.settings.taxExam,state.settings.examDates?.REG,state.settings.examDates?.TCP]);
 }
 function rolloverStored(day){
  const v=state.rolloverPlans?.[day];
@@ -322,22 +322,25 @@ function studyCycleProgress(task,records,now){
  if(explicit&&explicit<=now&&validStrategyDate(explicit)&&(!completed||explicit<completed))completed=explicit;
  if(!completed&&task.status==='done'&&initial.length)completed=initial.at(-1).date;
  const result={minutes,left:completed||task.status==='done'?0:Math.max(0,target-minutes),completed};
- if(!completed||!hasStudyCycle(task))return result;
+ if(!hasStudyCycle(task)||!completed&&task.status==='done')return result;
  const cycle=task.subject==='国徴'&&task.kind==='problem'?[[1,5],[3,10],[7,10],[14,15]]:reviewCycle;
- let last=completed,previous=0;
+ let last=completed,previous=0,shorten=false;
+ result.stages=[];
  for(const [gap,budget] of cycle){
-  const due=shift(last,gap-previous);
-  let left=budget;
-  for(const l of rows){
+  const interval=shorten?Math.ceil((gap-previous)/2):gap-previous;
+  const due=last?shift(last,interval):'';
+  let left=budget,done='',graded;
+  if(due)for(const l of rows){
    if(l.date<due||rolloverReviewKey(l.title)!==String(gap))continue;
-   left-=Number(l.minutes);
-   if(left<=0){last=l.date;break}
+   if(Number.isFinite(l.accuracy))graded=l;
+   left=Math.max(0,left-Number(l.minutes));
+   if(!left){done=l.date;break}
   }
-  if(left>0){
-   result.next={task,left,due,label:gap+'日後復習',budget};
-   break;
-  }
-  previous=gap;
+  const stage={left,due,interval,shorten,label:gap+'日後復習',budget,done};
+  result.stages.push(stage);
+  if(due&&left)result.next={task,...stage};
+  shorten=!!graded?.adaptive&&graded.accuracy<80;
+  last=done;previous=gap;
  }
  return result;
 }
@@ -382,7 +385,7 @@ function prioritizePicks(queues,now,evidence,clock){
   queues[subject]=first.concat(q.filter(x=>x.left>0));
  }
 }
-function rolloverState(now,evidence){
+function rolloverState(now,evidence,includeHeld=false){
  const queues={},reviews={FAR:[],国徴:[]},steps=studyProgressMap(now,evidence);
  const tasks=new Map(state.tasks.map(t=>[t.id,t]));
  for(const subject of ['FAR','国徴']){
@@ -417,7 +420,9 @@ function rolloverState(now,evidence){
   const left=Math.min(Math.max(0,missed-carried),remaining);
   if(left)generic.push({task,left});
  }
- return {queues,reviews,steps,mock,papers,generic,tasks};
+ const result={queues,reviews,steps,mock,papers,generic,tasks};
+ if(!includeHeld)Recovery.filterQueues(result);
+ return result;
 }
 function rolloverTake(entries,id,amount,accept=()=>true){
  for(const e of entries){if(amount<=0)break;if((e.task?.id||e.id)!==id||!accept(e))continue;const n=Math.min(amount,e.left);e.left-=n;amount-=n}
@@ -496,14 +501,30 @@ function rolloverValidRows(day,rows){
  }
  return true;
 }
-function winterSlots(day,locked=[]){
+function winterSlots(day,locked=[],model=null){
  const items=storedDayItems(day),rows=locked.slice();
  for(const slot of capacity(day).slots){
   const block=items.find(e=>e.category==='FAR'&&e.start===slot.start&&e.end===slot.end);
   if(!block)continue;
   const busy=rows.map(r=>[mins(r.start),mins(r.end)]);
-  for(const [x,y] of slot.parts)for(const [a,b] of gaps(busy,x,y))
-   rows.push({date:day,start:hh(a),end:hh(b),subject:'FAR',kind:'required',title:block.name,id:'winter-'+day+'-'+slot.start});
+  for(const [x,y] of slot.parts)for(const [a,b] of gaps(busy,x,y)){
+   let cursor=a;
+   while(cursor<b){
+    const kind=block.name.includes('講義')?'lecture':'mcq';
+    const review=kind==='mcq'&&model?.reviews.FAR.find(r=>r.left>0&&r.due<=day&&materialAllowedOn(r.task,day));
+    const entry=review||model?.queues.FAR.find(x=>x.left>0&&x.task.kind===kind);
+    const task=entry?.task;
+    // One continuous piece per topic, even if the regular syllabus interleaves it.
+    const pool=task&&!review?model.queues.FAR.filter(x=>x.task.id===task.id):[];
+    const n=Math.min(b-cursor,review?review.left:task?pool.reduce((s,e)=>s+e.left,0):b-cursor);
+    if(n<=0)break;
+    if(review)entry.left-=n;else if(task)rolloverTake(pool,task.id,n);
+    rows.push({date:day,start:hh(cursor),end:hh(cursor+n),subject:'FAR',kind:'required',winter:block.name,
+     title:task?(review?entry.label+'｜':'')+task.name:block.name,id:task?.id||'winter-'+day+'-'+slot.start,
+     repeat:!!review,due:entry?.due});
+    cursor+=n;
+   }
+  }
  }
  return rows.sort((a,b)=>a.start.localeCompare(b.start));
 }
@@ -518,6 +539,13 @@ function currentLessonValid(row,model,evidence,day){
  return row.id?.startsWith('mock-')||model.tasks.get(row.id)?.kind==='past'||!progress.left&&!progress.next;
 }
 function planSlots(date){
+ // Cached only during a synchronous UI paint. Every mutation gets a fresh model.
+ if(!viewCache)return computeSlots(date);
+ const k=weekStart(date);
+ if(!viewCache.has(k))viewCache.set(k,computeSlots(date));
+ return viewCache.get(k).slice();
+}
+function computeSlots(date){
  const now=today(),end=weekStart(date),first=weekStart(now),out=[];
  // Legacy projections are only for dates without a saved plan in the past.
  // In particular, never seed a new morning with unearned legacy reviews.
@@ -534,6 +562,8 @@ function planSlots(date){
  const evidence=rolloverEvidence(now),model=rolloverState(now,evidence),rotations=new Map();
  const clockDate=new Date(),clock=clockDate.getHours()*60+clockDate.getMinutes();
  const oldToday=rolloverStored(now),signature=rolloverSignature(now);
+ let planned=Recovery.reservations(now,end,model,evidence,oldToday);
+
  const prior=(oldToday?.rows||[]).filter(r=>!r.hybridPlan);
  const recordedToday=(oldToday?.rows||[]).filter(r=>r.hybridPlan&&rolloverMatched(evidence,r)>0&&rolloverValidRows(now,[r]));
  const validToday=weekIntervals(now).filter(s=>s.date===now),fixed=fixedParts(now),locked=recordedToday.slice();
@@ -545,9 +575,9 @@ function planSlots(date){
   if(fixed.some(([a,b])=>a<end&&b>start)||locked.some(x=>mins(x.start)<end&&mins(x.end)>start))continue;
   const recorded=rolloverMatched(evidence,r)>0||state.scheduleStatus?.[lessonStatusKey(now,r)]==='実施済';
   const fits=r.carryover?typeOf(now)!=='off':validToday.some(s=>s.subject===r.subject&&s.start<=start&&s.end>=end);
-  const keepPick=(r.pickId||r.pickTail)&&(!winterRest(now)&&(typeOf(now)!=='off'||winterBreak(now)))&&
+  const keepPick=(r.pickId||r.pickTail||r.recast)&&(!winterRest(now)&&(typeOf(now)!=='off'||winterBreak(now)))&&
    !dayItems(now).some(e=>(e.manual||e.custom)&&e.start<r.end&&e.end>r.start);
-  if(recorded||keepPick||fits&&start<clock)locked.push(r);
+  if(recorded||keepPick||fits&&start<clock||r.winter&&start<clock&&r.id.startsWith('winter-'))locked.push(r);
  }
  for(let week=first;week<=end;week=shift(week,7)){
   const intervals=weekIntervals(week);
@@ -558,18 +588,24 @@ function planSlots(date){
     // Build today's view with an independent queue. Only the unelapsed,
     // unrecorded part of that view reserves minutes in the future forecast.
     if(reuse)rows=prior.concat(recordedToday);
-    else if(winterBreak(day))rows=winterSlots(day,locked);
     else{
      const fresh=rolloverState(now,evidence);
+     for(const x of planned.get(day)||[])if(rolloverValidRows(day,locked.concat(x)))locked.push(x);
      for(const row of locked)rolloverForecast(fresh,row,evidence,clock);
-     rows=rolloverAllocateDay(day,slots,fresh,locked,oldToday||evidence.some(l=>l.date===day)?clock:0,new Map());
+     Recovery.reserveAhead(planned,fresh,now,evidence);
+     rows=winterBreak(day)?winterSlots(day,locked,fresh):rolloverAllocateDay(day,slots,fresh,locked,oldToday||evidence.some(l=>l.date===day)?clock:0,new Map());
+     rows=Recovery.retainMode(day,rows,locked);
     }
     for(const row of rows)rolloverForecast(model,row,evidence,clock);
-   }else rows=winterBreak(day)?winterSlots(day):rolloverAllocateDay(day,slots,model,[],0,rotations);
+    planned=Recovery.reserveAhead(planned,model,now,evidence);
+   }else{
+    const reserved=planned.get(day)||[];
+    rows=winterBreak(day)?winterSlots(day,reserved,model):rolloverAllocateDay(day,slots,model,reserved,0,rotations);
+   }
    if(week===end)out.push(...rows);
   }
  }
- return out.concat(approved,hybridSlotsForWeek(end,out,approved,now,clock)).sort(sort);
+ return out.concat(approved,hybridSlotsForWeek(end,out,approved,now,clock).filter(r=>r.date!==now||!Recovery.limited(now))).sort(sort);
 }
 function captureRolloverPlan(day,rows){
  if(day!==today())return false;

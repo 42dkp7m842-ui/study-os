@@ -1,7 +1,8 @@
 // Management data travels inside the existing Study OS backup and sync envelope.
 const operationSteps = {
+  '休養':'残りは次の学習日へ',
   '通常稼働':'時間割の最初の未完了業務を開く',
-  '縮小稼働':'最優先の教材を1つ選んで15分取り組む',
+  '縮小稼働':'最優先の教材を1つ選んで25分取り組む',
   '最低稼働':'教材を開き、個別問題を1問解く',
   '復旧モード':'未達の原因を記録し、最初の5分を予定に入れる'
 };

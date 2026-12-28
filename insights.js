@@ -46,11 +46,7 @@ function calendarView() {
     <div class="actions"><button onclick="go('day')">この日の記録を開く</button><button class="secondary" onclick="go('review')">この週を分析</button></div></section>`;
 }
 function weeklyCharts(week,logs) {
-  const targets={...planTargets(week.dates[0])};
-  for(const subject of accountingSubjects){
-    const minutes=week.dates.flatMap(dayItems).filter(e=>e.category===subject).reduce((n,e)=>n+mins(e.end)-mins(e.start),0);
-    if(minutes)targets[subject]=minutes;
-  }
+  const {targets}=Study.week(week.dates[0]);
   const totals=week.dates.map(date=>loggedMinutes(logs.filter(l=>l.date===date)));
   const max=Math.max(1,...totals);
   return `<section class="progress-row">${progressRow('週間達成率',loggedMinutes(logs),Object.values(targets).reduce((a,b)=>a+b,0))}
