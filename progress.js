@@ -24,6 +24,10 @@ const Study=(()=>{
   if(!r)return null;
   return {...r,left:progress(r).left};
  }
+ function remainingText(left,end){
+  const room=Math.max(0,mins(end)-now());
+  return room<left?'未実施 '+left+'分 · 枠内であと'+room+'分':'残り'+left+'分';
+ }
  function week(d,slots=planSlots(d)){
   const dates=weekDays(d),logs=state.logs.filter(l=>dates.includes(l.date)&&l.date<=today());
   const entries=dates.flatMap(k=>lessons(k,slots)),base=planTargets(d),targets={...base};
@@ -97,5 +101,5 @@ const Study=(()=>{
    (p.extra?'<p class="study-alert">週間の追加目安は '+fmt(p.extra)+' です。</p>':'')+
    '<small>登録済みのFAR教材と全復習の残りを集計。未記録日は0分。日付は復習の間隔・解禁日・休養日を考慮しない時間換算の目安です。</small></div>';
  }
- return {now,duration,accounting,lessons,progress,available,next,week,materials,trail,pace,paceView};
+ return {now,duration,accounting,lessons,progress,available,next,remainingText,week,materials,trail,pace,paceView};
 })();

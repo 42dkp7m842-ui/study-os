@@ -20,13 +20,25 @@ function elapsed(t,now=Date.now()){return Math.max(0,(t.pausedAt||now)-t.started
 function startTimer(id,subject,planStart,limit=50){
  if(!state.timer){
   const row=Study.lessons(selected).find(s=>s.start===planStart&&s.id===id);
-  const left=row?Study.progress(row).left:25;
+  const left=row?(row.date===today()?Study.available(row):Study.progress(row).left):25;
   if(!left)return alert('この枠は終了しています。時間割から実績を確認してください。');
-  state.focusDraft={date:selected,taskId:id,subject,planStart,title:row?.title,minutes:Math.max(1,Math.min(50,limit,left))};save()
+  state.focusDraft={date:selected,taskId:id,subject,planStart,planEnd:row?.end,title:row?.title,minutes:Math.max(1,Math.min(50,limit,left))};save()
  }
  go('focus')
 }
-function beginFocus(){const n=Number($('duration').value);if(!state.focusDraft||state.timer||!Number.isInteger(n)||n<1||n>300)return alert('1〜300分を指定してください');mutate(()=>{state.timer={...state.focusDraft,started:Date.now(),target:n,ready:$('ready').checked,isolated:$('phone').checked};delete state.focusDraft})}
+function beginFocus(){
+ const draft=state.focusDraft,n=Number($('duration').value);
+ if(!draft||state.timer||!Number.isInteger(n)||n<1||n>300)return alert('1〜300分を指定してください');
+ if(draft.planEnd&&draft.date===today()){
+  const room=mins(draft.planEnd)-Study.now();
+  if(room<=0)return alert('予定の終了時刻を過ぎました。「今日」から次の予定を確認してください。');
+  if(n>room&&n===draft.minutes){
+   $('duration').value=room;
+   return alert('開始までに時間が経過したため、残り'+room+'分に合わせました。確認して計測を開始してください。');
+  }
+ }
+ mutate(()=>{state.timer={...draft,started:Date.now(),target:n,ready:$('ready').checked,isolated:$('phone').checked};delete state.focusDraft})
+}
 function pauseFocus(){const t=state.timer;if(!t)return;if(t.pausedAt){t.pausedMs=(t.pausedMs||0)+Date.now()-t.pausedAt;delete t.pausedAt}else{const reason=prompt('中断理由（任意）');if(reason===null)return;t.pausedAt=Date.now();(t.interruptions??=[]).push(reason)}save();render()}
 function stopTimer(){const t=state.timer;if(!t)return;const ms=elapsed(t),n=Math.round(ms/MIN);if(!n&&!confirm('30秒未満のため0分で終了しますか？'))return;const old=state.logs.slice();state.timer=null;state.logs.push({id:uid(),date:t.date||today(),taskId:t.taskId,subject:t.subject,planStart:t.planStart,title:t.title,minutes:n,created:Date.now(),accuracy:null,reason:'',focus:{...t,elapsed:ms,interrupted:Date.now()-t.started-ms}});if(!save()){state.logs=old;state.timer=t}render()}
 function clock(ms){const s=Math.floor(Math.max(0,ms)/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
