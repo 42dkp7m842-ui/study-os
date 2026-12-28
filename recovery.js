@@ -73,7 +73,7 @@ const Recovery=(()=>{
   return upcoming().map(r=>{
    const w=weekStart(r.date);
    if(!weeks.has(w))weeks.set(w,planSlots(w));
-   const live=weeks.get(w).find(e=>e.pickId===r.pickId);
+   const live=weeks.get(w).find(e=>e.date===r.date&&e.pickId===r.pickId);
    return live||{...r,unavailable:true};
   });
  }
@@ -278,6 +278,7 @@ const Recovery=(()=>{
   });
   const changes=[],move=[],nowRows=data.rows.slice(),future=[],original=[];
   for(const k of days){
+   if(!queue.some(x=>x.n))break;
    if(off(k))continue;
    const src=k===d?data:current(k);
    const keep=src.rows.filter(r=>fixed(src,r)||mins(r.start)<src.clock||keys.includes(key(r)));
@@ -285,6 +286,7 @@ const Recovery=(()=>{
    const options=gapsFree.map(([a,b])=>({a,b})).concat(src.rows.filter(r=>!keep.includes(r)).map(r=>({a:mins(r.start),b:mins(r.end),old:r})));
    for(const w of options){
     let a=w.a,b=w.b;
+    if(!queue.some(x=>x.n))break;
     if(!w.old){
      const edge=src.rows.concat(src.items.filter(e=>accountingSubjects.includes(e.category)));
      if(edge.some(r=>mins(r.end)===a))a+=10;
@@ -406,6 +408,7 @@ const Recovery=(()=>{
    paint()
   }
   function preview(){
+   const previewData=Replan.snapshot();
    root.innerHTML=`<button class="secondary" data-back>‹ 選び直す</button>
     ${list.filter(x=>selectedKeys.has(x.key)&&!x.event).map(x=>`<label class="rec-amount"><span>${esc(x.title)}<small>上限 ${x.left}分</small></span><input data-amount="${list.indexOf(x)}" type="number" inputmode="numeric" min="1" max="${x.left}" step="1" value="${amounts[x.key]??x.requested}" required> 分</label>`).join('')}
     <div class="rec-result" aria-live="polite"></div>`;
@@ -417,7 +420,7 @@ const Recovery=(()=>{
     calculate()
    };
    function calculate(){
-    const p=batch([...selectedKeys],place,Replan.snapshot(),amounts);
+    const p=batch([...selectedKeys],place,previewData,amounts);
     result.innerHTML=`<h3>${p.changes.length?'割り当て案':'使える枠がありません'}</h3>
     <div class="rec-lines">${lines(p.changes)}</div>
     ${p.original.length?'<details><summary>入れ替わる自動予定 '+p.original.length+'件</summary><div class="rec-lines">'+lines(p.original)+'</div></details>':''}
@@ -426,10 +429,10 @@ const Recovery=(()=>{
     ${p.changes.length?'<button class="rec-apply">この内容で確定</button>':''}`;
     const ok=result.querySelector('.rec-apply');
     if(ok)ok.onclick=()=>{if(!ui.fresh()||[...root.querySelectorAll('[data-amount]')].some(f=>!f.reportValidity()))return;
-    const fresh=batch(p.keys,place,Replan.snapshot(),amounts);
-    if(JSON.stringify(fresh.changes)!==JSON.stringify(p.changes)){preview();ui.warn('時間が経過したため候補を更新しました。');return}
-    ui.finish(commitBatch(fresh))
-   };
+     const fresh=batch(p.keys,place,Replan.snapshot(),amounts);
+     if(JSON.stringify(fresh.changes)!==JSON.stringify(p.changes)){preview();ui.warn('時間が経過したため候補を更新しました。');return}
+     ui.finish(commitBatch(fresh))
+    };
    }
    calculate();
    ui.el.scrollTop=0;

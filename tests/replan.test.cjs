@@ -284,6 +284,9 @@ test('Bulk allocation reserves selected minutes once, persists across midnight, 
  assert.equal(r("candidate('mcq-18').left"),105);
  assert.equal(r("candidate('mcq-18').future"),15);
  assert.equal(r('Recovery.bookingStatus().filter(x=>!x.unavailable).length'),2);
+ r("Recovery.setFlag(keys,'hold');render()");
+ assert.equal(r("candidate('mcq-18').future"),15);
+ assert.equal(r('Recovery.bookingStatus().filter(x=>!x.unavailable).length'),2);
  r("refresh('2026-12-29T05:20:00')");
  assert.equal(r('rows().filter(x=>x.pickId).length'),2);
  assert.ok(r('rolloverValidRows(today(),rows())'));

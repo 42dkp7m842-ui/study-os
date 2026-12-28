@@ -51,6 +51,15 @@ const Replan=(()=>{
     }
    }
   }
+  // Replacing a slot removes exactly the selected portion, even when a tail
+  // survives. Undo removes the replacement and therefore the missed marker.
+  for(const r of past.concat(rows)){
+   const prior=r.replaced;
+   if(!prior||!rolloverInitial(prior.title)||prior.sourceKey||prior.carryover)continue;
+   mark(prior,r.date);
+   if(!missedByDay.has(key(prior)))missedByDay.set(key(prior),new Map());
+   count(missedByDay.get(key(prior)),r.date,span(r));
+  }
   // Retain an unstarted slice removed by a reduced day. Its task can still
   // be booked below, and must never be duplicated in the remaining workload.
   for(const [d,mode] of Object.entries(state.recovery87?.applied||{})){

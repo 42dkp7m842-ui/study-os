@@ -559,7 +559,7 @@ function computeSlots(date){
  const approved=materialApprovedSlots(date);
  const sort=(a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start);
  if(end<first)return out.concat(approved).sort(sort);
- const evidence=rolloverEvidence(now),model=rolloverState(now,evidence),rotations=new Map();
+ const evidence=rolloverEvidence(now),model=rolloverState(now,evidence,true),rotations=new Map();
  const clockDate=new Date(),clock=clockDate.getHours()*60+clockDate.getMinutes();
  const oldToday=rolloverStored(now),signature=rolloverSignature(now);
  let planned=Recovery.reservations(now,end,model,evidence,oldToday);
@@ -589,15 +589,17 @@ function computeSlots(date){
     // unrecorded part of that view reserves minutes in the future forecast.
     if(reuse)rows=prior.concat(recordedToday);
     else{
-     const fresh=rolloverState(now,evidence);
+     const fresh=rolloverState(now,evidence,true);
      for(const x of planned.get(day)||[])if(rolloverValidRows(day,locked.concat(x)))locked.push(x);
      for(const row of locked)rolloverForecast(fresh,row,evidence,clock);
      Recovery.reserveAhead(planned,fresh,now,evidence);
+     Recovery.filterQueues(fresh);
      rows=winterBreak(day)?winterSlots(day,locked,fresh):rolloverAllocateDay(day,slots,fresh,locked,oldToday||evidence.some(l=>l.date===day)?clock:0,new Map());
      rows=Recovery.retainMode(day,rows,locked);
     }
     for(const row of rows)rolloverForecast(model,row,evidence,clock);
     planned=Recovery.reserveAhead(planned,model,now,evidence);
+    Recovery.filterQueues(model);
    }else{
     const reserved=planned.get(day)||[];
     rows=winterBreak(day)?winterSlots(day,reserved,model):rolloverAllocateDay(day,slots,model,reserved,0,rotations);
