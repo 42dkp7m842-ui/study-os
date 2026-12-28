@@ -30,7 +30,9 @@ function strategyView(){
  const sum=rows=>rows.reduce((n,l)=>n+(Number.isFinite(l.minutes)?Math.max(0,l.minutes):0),0);
  const scores=rows=>rows.map(l=>l.accuracy).filter(n=>Number.isFinite(n)&&n>=0&&n<=100);
  const accuracy=rows=>{const s=scores(rows);return s.length?Math.round(s.reduce((n,v)=>n+v,0)/s.length)+'%（'+s.length+'件）':'未記録'};
- const done=tasks.filter(t=>t.status==='done'),reviews=tasks.filter(t=>t.status==='review'),due=reviews.filter(t=>t.due&&t.due<=date);
+ const steps=studyProgressMap(date);
+ const done=tasks.filter(t=>t.status==='done'),reviews=tasks.filter(t=>hasStudyCycle(t)?steps.get(t.id)?.next:t.status==='review');
+ const due=reviews.filter(t=>{const d=hasStudyCycle(t)?steps.get(t.id)?.next?.due:t.due;return d&&d<=date});
  const groups=new Map();for(const t of tasks){const k=t.path||t.source||t.kind||'未分類',v=groups.get(k)||[0,0];v[0]+=Number(t.status==='done');v[1]++;groups.set(k,v)}
  const tested=tasks.map(t=>logs.filter(l=>l.taskId===t.id&&Number.isFinite(l.accuracy)).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0))).filter(a=>new Set(a.map(l=>l.date)).size>=2);
  const target=planTargets(date).FAR, days=examDays(state.settings.farExam);

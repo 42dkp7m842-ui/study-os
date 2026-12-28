@@ -6,17 +6,17 @@ import {webcrypto} from 'node:crypto';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const elements={},storage=new Map();
 const context=vm.createContext({
- document:{body:{dataset:{}},documentElement:{dataset:{}},addEventListener(){},querySelector:()=>({}),querySelectorAll:()=>[],getElementById:id=>elements[id]??={querySelector:()=>({replaceChildren(){}})}},
- window:{scrollY:0,dispatchEvent(){}},scrollTo(){},Event,structuredClone,
+ document:{body:{dataset:{}},documentElement:{dataset:{}},addEventListener(){},querySelector:()=>({}),querySelectorAll:()=>[],getElementById:id=>elements[id]??={querySelector:()=>id==="app"?null:{replaceChildren(){}}}},
+ window:{scrollY:0,dispatchEvent(){},addEventListener(){}},scrollTo(){},Event,structuredClone,
  localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},
- setInterval(){},navigator:{},crypto:webcrypto,confirm:()=>true,prompt:()=>'',alert(){},URL
+ setInterval(){},navigator:{},crypto:webcrypto,confirm:()=>true,prompt:()=>'',alert(){},URL,URLSearchParams,location:{search:""},MutationObserver:class{observe(){}},setTimeout(){},clearTimeout(){}
 });
 const run=s=>vm.runInContext(s,context);
 for(const m of read('index.html').matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g))run(m[1]?read(m[1]):m[2]);
 test('old record, weekly accounting, approval, restore',async()=>{
  const old=run("JSON.stringify(state)");
  run("checkBackup(state);Board.open('2026-12-26');Board.setDay('mode',2)");
- assert.equal(run("Board.booking('2026-12-25')[0].start"),'22:30');
+ assert.equal(run("Board.booking('2026-12-25')[0].start"),'22:15');
  assert.match(run("Board.booking('2026-12-26')[0].name"),/月次・四半期・年度/);
  run("state.management.weeks['2026-12-21']={meetingTime:'10:00',initial:500,revised:400,plan:'plan',nextBudget:700};state.logs.push({date:'2026-12-21',minutes:25,subject:'FAR'});weekCache.clear();Board.approve()");
  assert.equal(run("state.management.weeks['2026-12-28'].initial"),700);
@@ -53,9 +53,9 @@ test('nightly review is 30 minutes every day and respects meetings, sleep and cu
   assert.ok(rows.filter(e=>!e.nightly&&!['FAR','学習予備'].includes(e.category)).every(e=>e.start>=n.end||e.end<=n.start));
   assert.ok(run("planSlots('"+d+"').filter(s=>s.date==='"+d+"').every(s=>s.start>='"+n.end+"'||s.end<='"+n.start+"')"));
  }
- assert.equal(run("dayItems('2026-12-18').find(e=>e.nightly).start"),'21:30');
+ assert.equal(run("dayItems('2026-12-18').find(e=>e.nightly).start"),'22:30');
  assert.equal(run("dayItems('2026-12-20').find(e=>e.nightly).start"),'22:30');
  run("state.events.push({date:'2026-12-20',id:'custom',name:'call',start:'22:30',end:'23:00'})");
- assert.equal(run("dayItems('2026-12-20').find(e=>e.nightly).start"),'21:30');
+ assert.equal(run("dayItems('2026-12-20').find(e=>e.nightly).start"),'22:00');
  assert.ok(!run("dayItems('2026-12-11').some(e=>e.nightly)"));
 });

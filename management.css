@@ -361,3 +361,35 @@ body:not([data-view=board]):not([data-view=night]) #embedded-user-guide{order:2}
 .material-ai-row>div{min-width:0;flex:1;overflow-wrap:anywhere}.material-ai-row b,.material-ai-row small{display:block}.material-ai-row small{font-size:11px;color:var(--sub)}
 .material-ai-minutes{display:flex;align-items:center;gap:3px;font-size:11px;margin:0}.material-ai-minutes input{width:70px;min-height:40px;padding:4px}
 .material-ai-error,[data-error]{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Today — unfinished work and same-day picks */
+:root[data-theme] button.replan-open{
+ display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;
+ margin:6px 0 12px;padding:9px 13px;text-align:left;color:var(--active-text);
+ background:var(--active-bg);border:1px solid var(--edge);border-radius:8px;font-size:14px
+}
+.replan-open span:last-child{font-size:23px;line-height:1}
+.replan-note{color:var(--link);font-size:13px;margin:0 0 12px}
+.replan-content{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.replan h2{font-size:21px;margin:15px 0 5px}
+.replan h3{font-size:15px;margin:18px 0 8px}
+.replan small,.replan .fine{color:var(--sub);font-size:12px;line-height:1.6}
+.replan summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:4px;font-size:14px;font-weight:650}
+.replan summary::before{content:'›';font-size:18px}
+.replan details[open]>summary::before{transform:rotate(90deg)}
+.replan-controls,.replan-time{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:12px 0}
+.replan :is(input,select,button){max-width:100%;min-width:0;min-height:44px}
+.replan :is(input,select){box-sizing:border-box;width:100%;padding:8px;font-size:16px}
+.replan label{display:block;min-width:0}
+.replan button.replan-item,.replan-picks>div{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;width:100%;min-height:60px;margin:6px 0;padding:10px 12px;font-size:14px;border-radius:8px}
+.replan :is(.replan-item,.replan-picks) small{display:block;margin-bottom:2px;font-weight:500}
+.replan-item b{line-height:1.45}
+.replan-item strong,.replan-picks button{flex:none;white-space:nowrap;font-size:13px}
+.replan-item strong span{margin-left:3px;font-size:18px}
+.replan-preview,.replan-picks>div{color:var(--active-text);background:var(--active-bg);border-radius:8px;padding:12px;line-height:1.55}
+.replan [role=alert]:empty{display:none}
+:root[data-theme] .replan [role=alert]{color:var(--text);font-weight:650}
+.replan .replan-apply{width:100%;min-height:48px}
+.replan .replan-apply:disabled{opacity:.55}
+.replan :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:370px){.replan-controls{grid-template-columns:minmax(0,1fr)}}
