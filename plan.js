@@ -352,6 +352,36 @@ function studyProgressMap(now,evidence=rolloverEvidence(now)){
  }
  return steps;
 }
+// A hand-picked exercise can be much further down the normal syllabus.
+// Move only its unworked slice to the front. Repeated attempts at the same
+// slice on later days must not multiply the remaining workload.
+function prioritizePicks(queues,now,evidence,clock){
+ const pending=new Map();
+ for(const day of Object.keys(state.rolloverPlans||{}).filter(d=>d<=now).sort()){
+  const amounts=new Map();
+  for(const r of rolloverStored(day)?.rows||[]){
+   if(!r.pickId||r.repeat||r.sourceKey||r.carryover||!queues[r.subject])continue;
+   if(day===now&&r.end>clock&&materialPlanStatus(day,r)!=='未実施')continue;
+   const left=mins(r.end)-mins(r.start)-rolloverMatched(evidence,r);
+   if(left>0)amounts.set(r.id,(amounts.get(r.id)||0)+left);
+  }
+  for(const [id,n] of amounts){
+   const later=rolloverMinutes(evidence,l=>l.taskId===id&&l.date>day&&rolloverInitial(l.title));
+   if(n>later)pending.set(id,Math.max(pending.get(id)||0,n-later));
+  }
+ }
+ if(!pending.size)return;
+ for(const [subject,q] of Object.entries(queues)){
+  const first=[];
+  for(const [id,n] of pending){
+   const task=q.find(x=>x.task.id===id)?.task;
+   if(!task)continue;
+   const left=Math.min(n,q.reduce((sum,x)=>sum+(x.task.id===id?x.left:0),0));
+   if(left>0){rolloverTake(q,id,left);first.push({task,left})}
+  }
+  queues[subject]=first.concat(q.filter(x=>x.left>0));
+ }
+}
 function rolloverState(now,evidence){
  const queues={},reviews={FAR:[],国徴:[]},steps=studyProgressMap(now,evidence);
  const tasks=new Map(state.tasks.map(t=>[t.id,t]));
@@ -374,7 +404,8 @@ function rolloverState(now,evidence){
  const generic=[];
  // Only carry already-approved additional study, never auto-schedule an unapproved library.
  const approved=Object.values(state.agendaEdits||{}).filter(e=>!e.deleted&&e.materialTaskId&&e.category==='教材学習');
- const clock=hh(new Date().getHours()*60+new Date().getMinutes());
+ const time=new Date(),clock=hh(time.getHours()*60+time.getMinutes());
+ prioritizePicks(queues,now,evidence,clock);
  const passed=e=>e.date<now||e.date===now&&(e.end<=clock||e.status==='未実施');
  for(const id of new Set(approved.filter(passed).map(e=>e.materialTaskId))){
   const task=tasks.get(id);if(!task||task.status==='done')continue;
@@ -478,6 +509,7 @@ function winterSlots(day,locked=[]){
 }
 function currentLessonValid(row,model,evidence,day){
  if(rolloverMatched(evidence,row)>0)return true;
+ if(row.carryover)return model.generic.some(x=>x.task.id===row.id&&x.left>0);
  const progress=model.steps.get(row.id);
  const gap=rolloverReviewKey(row.title);
  if(gap)return progress?.next?.label===gap+'日後復習'&&progress.next.due<=day;
@@ -503,9 +535,10 @@ function planSlots(date){
  const clockDate=new Date(),clock=clockDate.getHours()*60+clockDate.getMinutes();
  const oldToday=rolloverStored(now),signature=rolloverSignature(now);
  const prior=(oldToday?.rows||[]).filter(r=>!r.hybridPlan);
- const validToday=weekIntervals(now).filter(s=>s.date===now),fixed=fixedParts(now),locked=[];
+ const recordedToday=(oldToday?.rows||[]).filter(r=>r.hybridPlan&&rolloverMatched(evidence,r)>0&&rolloverValidRows(now,[r]));
+ const validToday=weekIntervals(now).filter(s=>s.date===now),fixed=fixedParts(now),locked=recordedToday.slice();
  const valid=r=>materialAllowedOn(model.tasks.get(r.id),now)&&currentLessonValid(r,model,evidence,now);
- const reuse=oldToday?.signature===signature&&rolloverValidRows(now,prior)&&prior.every(valid);
+ const reuse=oldToday?.signature===signature&&rolloverValidRows(now,prior.concat(recordedToday))&&prior.every(valid);
  if(!reuse)for(const r of prior.slice().sort((a,b)=>a.start.localeCompare(b.start))){
   const start=mins(r.start),end=mins(r.end);
   if(!(end>start)||!valid(r))continue;
@@ -524,7 +557,7 @@ function planSlots(date){
    if(day===now){
     // Build today's view with an independent queue. Only the unelapsed,
     // unrecorded part of that view reserves minutes in the future forecast.
-    if(reuse)rows=prior;
+    if(reuse)rows=prior.concat(recordedToday);
     else if(winterBreak(day))rows=winterSlots(day,locked);
     else{
      const fresh=rolloverState(now,evidence);
@@ -536,9 +569,7 @@ function planSlots(date){
    if(week===end)out.push(...rows);
   }
  }
- const oldHybrid=(oldToday?.rows||[]).filter(r=>r.hybridPlan&&weekStart(r.date)===end&&rolloverMatched(evidence,r)>0&&rolloverValidRows(r.date,[r]));
- const preserved=out.concat(oldHybrid);
- return preserved.concat(approved,hybridSlotsForWeek(end,preserved,approved,now,clock)).sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
+ return out.concat(approved,hybridSlotsForWeek(end,out,approved,now,clock)).sort(sort);
 }
 function captureRolloverPlan(day,rows){
  if(day!==today())return false;

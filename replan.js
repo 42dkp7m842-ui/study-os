@@ -24,18 +24,20 @@ const Replan=(()=>{
    if(!marks.has(k)||d<marks.get(k))marks.set(k,d);
   };
   function occurrence(r,sourceKey,done){
-   const k=sourceKey,used=credit.get(k)||0;
+   const used=credit.get(sourceKey)||0;
    const left=span(r)-done-used;
    if(left<=0)return;
-   add({id:r.id,subject:r.subject,title:r.title,sourceKey:k},left,'missed',r.date);
+   add({id:r.id,subject:r.subject,title:r.title,sourceKey},left,'missed',r.date);
   }
   const count=(map,k,n)=>map.set(k,(map.get(k)||0)+Math.max(0,n));
   for(const r of rows){
+   // Approved imports already reserve their later slots in rolloverState.
+   if(r.materialItem&&model.generic.some(x=>x.task.id===r.id))continue;
    if((mins(r.end)>clock&&!missed(r))||activeTimer(r))count(reserved,key(r),span(r)-rolloverMatched(logs,r));
   }
   const past=Object.keys(state.rolloverPlans||{}).filter(d=>d<day).flatMap(d=>rolloverStored(d)?.rows||[]);
   for(const r of past.concat(rows))if(r.sourceKey)count(credit,r.sourceKey,rolloverMatched(logs,r));
-  const elapsed=r=>r.date<day||r.date===day&&(mins(r.end)<=clock||missed(r));
+  const elapsed=r=>r.date<day||r.date===day&&(mins(r.end)<=clock||r.status==='未実施'||missed(r));
   for(const r of past.concat(rows)){
    if(!elapsed(r)||r.sourceKey||activeTimer(r))continue;
    const done=rolloverMatched(logs,r);
@@ -46,21 +48,22 @@ const Replan=(()=>{
   // Accounting blocks are daily occurrences, not one perpetual task. Only
   // revisit days actually captured by this app, never synthetic past weeks.
   const dates=new Set([day,...Object.keys(state.dailyPlans||{}).filter(d=>d<day)]);
-  for(const e of Object.values(state.agendaEdits||{}))if(!e.deleted&&e.date<=day){
+  const edits=Object.values(state.agendaEdits||{}).filter(e=>!e.deleted&&e.date<=day);
+  for(const e of edits){
    if(accountingSubjects.includes(e.category))dates.add(e.date);
    if(e.materialTaskId&&elapsed(e)&&e.status!=='実施済')mark({id:e.materialTaskId},e.date);
   }
   for(const d of dates){
-   const list=d===day?items:(state.dailyPlans?.[d]?.current?.tasks||[])
-    .filter(r=>accountingSubjects.includes(r.subject)&&!r.sourceKey);
+   const dated=edits.filter(e=>e.date===d&&accountingSubjects.includes(e.category));
+   const saved=(state.dailyPlans?.[d]?.current?.tasks||[]).filter(r=>accountingSubjects.includes(r.subject)&&!r.sourceKey);
+   const list=d===day?items:dated.concat(saved.filter(r=>!dated.some(e=>e.category===r.subject&&e.start===r.start)));
    for(const a of list){
     const subject=a.category||a.subject;
     if(!accountingSubjects.includes(subject))continue;
     const id=subject==='簿記論'?'studying-boki':'studying-zai';
     const r={date:d,id,start:a.start,end:a.end,subject,title:a.name||a.title||subject};
-    const edit=Object.values(state.agendaEdits||{}).find(e=>e.date===d&&e.start===r.start&&e.category===subject&&!e.deleted);
-    if(d<day&&!edit&&!dayItems(d).some(e=>e.category===subject&&e.start===r.start))continue;
-    if(!elapsed(r)&&a.status!=='未実施'||activeTimer(r)||a.status==='実施済'||edit?.status==='実施済')continue;
+    if(!a.category&&!dayItems(d).some(e=>e.category===subject&&e.start===r.start))continue;
+    if((!elapsed(r)&&a.status!=='未実施')||activeTimer(r)||a.status==='実施済')continue;
     const origin=JSON.stringify([d,id,r.start]);
     occurrence(r,origin,rolloverMatched(logs,r));
    }
@@ -96,7 +99,7 @@ const Replan=(()=>{
  function windows(data,x){
   const {day,clock,rows,items,logs}=data;
   if(!x.left||winterRest(day)||!x.event&&!winterBreak(day)&&(typeOf(day)==='off'||dow(day)===0&&state.settings.sundayProtected&&!weekendLearning(day)))return [];
-  const busy=items.filter(e=>e.category!=='学習予備'||e.manual||e.custom||x.event).map(range).concat(rows.map(range));
+  const busy=items.filter(e=>!studyCategory(e.category)||e.manual||e.custom||e.legacy||e.actual||(e.status&&e.status!=='予定')||x.event).map(range).concat(rows.map(range));
   for(const l of logs)if(l.date===day&&l.planStart)busy.push([mins(l.planStart),mins(l.planStart)+Number(l.minutes)]);
   const choices=[];
   for(const [a,b] of gaps(busy,Math.max(360,clock),1380)){
@@ -112,7 +115,7 @@ const Replan=(()=>{
   }
   return choices.sort((a,b)=>a.a-b.a);
  }
- const identity=r=>r?JSON.stringify([r.date,r.start,r.end,r.id,r.title,r.kind]):'';
+ const identity=r=>r?JSON.stringify([r.date,r.start,r.end,r.id,r.title||r.name,r.kind||r.category]):'';
  function storeRows(day,rows){
   const prior=JSON.stringify(state);
   if(!rolloverValidRows(day,rows.filter(r=>!r.materialItem))||rows.length>300)return false;
@@ -155,7 +158,9 @@ const Replan=(()=>{
   return '<button type="button" class="secondary replan-open" onclick="Replan.open()" aria-haspopup="dialog"><span>未完了から今日に割り当て</span><span aria-hidden="true">›</span></button>';
  }
  function open(){
-  const data=snapshot(),dialog=document.createElement('dialog');
+  if(selected!==today())go('today');
+  const saved=localStorage.getItem(KEY),data=snapshot(),dialog=document.createElement('dialog');
+  const unchanged=()=>saved===localStorage.getItem(KEY)&&data.day===today();
   dialog.className='agenda-dialog exec-sheet replan';
   dialog.setAttribute('aria-labelledby','replan-heading');
   dialog.innerHTML=`<div class="exec-sheet-head"><small class="exec-kicker">${esc(data.day.slice(5).replace('-',' / '))}　今日の予定</small><button type="button" class="secondary exec-sheet-close" autofocus><span aria-hidden="true">×</span>閉じる</button></div>
@@ -165,7 +170,7 @@ const Replan=(()=>{
   dialog.querySelector('.exec-sheet-close').onclick=close;
   dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
   const finish=(success,message,start)=>{
-   if(!success){root.querySelector('[role=alert]').textContent='予定が変わったか、保存できませんでした。一度閉じて空き時間を確認してください。';return}
+   if(!success){root.querySelector('[role=alert]').textContent='時刻や予定が変わったか、保存できませんでした。再読み込みして予定を確認してください。';return}
    close();render();
    const area=document.querySelector('.replan-open');
    if(area){
@@ -179,7 +184,7 @@ const Replan=(()=>{
   let filter='',query='';
   function choose(){
    const picks=data.rows.filter(r=>r.pickId&&canUndo(r,data));
-   const pending=data.list.filter(x=>x.left),booked=data.list.filter(x=>!x.left&&x.booked&&x.group!=='other');
+   const pending=data.list.filter(x=>x.left),booked=data.list.filter(x=>!x.left&&x.booked&&x.group!=='other'&&!picks.some(p=>key(p)===x.key));
    const groups=[...new Set(pending.map(x=>x.group))];
    root.innerHTML=`<p class="fine">今日の予定に入っている分を引いた、追加できる時間です。</p>
     ${picks.length?`<section class="replan-picks"><h3>今日に割り当てた予定</h3>${picks.map((r,i)=>`<div><span><small>${esc(r.start)}–${esc(r.end)}</small>${esc(r.title)}</span><button type="button" class="secondary" data-undo="${i}">取消</button></div>`).join('')}</section>`:''}
@@ -187,7 +192,7 @@ const Replan=(()=>{
     <div class="replan-list"></div>
     ${booked.length?`<details><summary>本日分は割当済み（${booked.length}）</summary>${booked.map(x=>`<p>${esc(x.title)} · ${x.booked}分</p>`).join('')}</details>`:''}`;
    root.querySelectorAll('[data-undo]').forEach(el=>el.onclick=()=>{
-    const r=picks[Number(el.dataset.undo)];finish(undo(r.pickId),'割り当てを取り消しました。',r.start);
+    const r=picks[Number(el.dataset.undo)];finish(unchanged()&&undo(r.pickId),'割り当てを取り消しました。',r.start);
    });
    const list=root.querySelector('.replan-list');
    const show=()=>{
@@ -238,7 +243,7 @@ const Replan=(()=>{
    place.onchange();
    form.onsubmit=e=>{
     e.preventDefault();const a=mins(start.value),n=Number(minutes.value);
-    finish(assign(data.day,x,choice(),a,n),hh(a)+'–'+hh(a+n)+' に割り当てました。',hh(a));
+    finish(unchanged()&&assign(data.day,x,choice(),a,n),hh(a)+'–'+hh(a+n)+' に割り当てました。',hh(a));
    };
   }
   document.body.append(dialog);choose();dialog.showModal();

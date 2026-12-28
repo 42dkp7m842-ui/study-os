@@ -44,6 +44,25 @@ const assert=require('node:assert/strict');
  assert.ok(await guide.locator('a[href="./daily-guide.html"]').count()>0);
  await guide.locator(':scope > summary').click();
  assert.equal(await page.locator('a.app-launch[href="shortcuts://run-shortcut?name=StudyOS-AppBlock"]').count(),1);
+ // A real missed review carries just its outstanding minutes into tomorrow.
+ if(width===820){
+  const saved=await page.evaluate(()=>JSON.stringify(state));
+  await page.evaluate(()=>{
+   state.logs.push({id:uid(),date:'2026-12-23',taskId:'mcq-0',title:'MCQ｜Basic Concepts',subject:'FAR',minutes:120});
+   save();render();
+  });
+  await showPicker();
+  await picker.locator('.replan-item').filter({hasText:'1日後復習'}).first().click();
+  await picker.locator('.replan-apply').click();
+  await page.locator('.replan-note').waitFor();
+  const mark=page.locator('#todaySchedule [data-task="mcq-0"]').first();
+  page.once('dialog',dialog=>dialog.accept('5'));
+  await mark.selectOption('一部実施');
+  assert.equal(await page.evaluate(()=>studyProgressMap(today()).get('mcq-0').next.left),10);
+  await mark.selectOption('実施済');
+  assert.equal(await page.evaluate(()=>studyProgressMap(today()).get('mcq-0').next.due),'2026-12-30');
+  await page.evaluate(v=>{state=JSON.parse(v);save();render()},saved);
+ }
  console.log('PASS picker, persistence, undo, close and manual');
  for(const name of ['予定','教材','分析','その他','今日']){await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();assert.ok(await page.locator('main').innerText());}
  await page.getByRole('button',{name:'分析',exact:true}).click();await analysis();

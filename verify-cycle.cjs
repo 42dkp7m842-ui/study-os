@@ -82,3 +82,6 @@ assert.equal(run("dayItems(selected).find(e=>e.category==='有酸素運動').end
 assert.equal(run("mins(dayItems(shift(selected,1)).find(e=>e.category==='筋トレ').end)-mins(dayItems(shift(selected,1)).find(e=>e.category==='筋トレ').start)"),60);
 console.log('PASS: cardio duration, strength and evening routine, automatic released time');
 (async()=>{const before=run('JSON.stringify(state)');await env.restore({files:[{text:async()=>'{bad'}]});assert.equal(run('JSON.stringify(state)'),before);await env.restore({files:[{text:async()=>before}]});assert.equal(db.get('study-os-local-v1-before-restore'),before);assert.equal(run("state.logs.find(l=>l.taskId==='test').minutes"),5);console.log('PASS: screens, timer, library, planner, exports, period, backup and restore')})().catch(e=>{console.error(e);process.exitCode=1});
+
+// Run the dated rollover fixtures under the existing regression workflow.
+require('./tests/replan.test.cjs');
