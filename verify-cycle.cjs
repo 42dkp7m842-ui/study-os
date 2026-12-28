@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const elements={},db=new Map();
-const env=vm.createContext({document:{body:{dataset:{}},addEventListener(){},documentElement:{dataset:{}},querySelector:()=>({}),getElementById:id=>elements[id]??={querySelector:()=>({replaceChildren(){}})}},Event,window:{scrollY:0,dispatchEvent(){}},scrollTo(){},localStorage:{getItem:k=>db.get(k)||null,setItem:(k,v)=>db.set(k,v)},setInterval(){},navigator:{},crypto:require('node:crypto').webcrypto,confirm:()=>true,prompt:()=>'',alert(){},URL});
+const env=vm.createContext({document:{body:{dataset:{}},addEventListener(){},documentElement:{dataset:{}},querySelector:()=>({}),querySelectorAll:()=>[],getElementById:id=>elements[id]??={querySelector:()=>id==="app"?null:{replaceChildren(){}}}},Event,window:{scrollY:0,dispatchEvent(){},addEventListener(){}},scrollTo(){},localStorage:{getItem:k=>db.get(k)||null,setItem:(k,v)=>db.set(k,v)},setInterval(){},navigator:{},crypto:require('node:crypto').webcrypto,confirm:()=>true,prompt:()=>'',alert(){},URL,URLSearchParams,location:{search:""},MutationObserver:class{observe(){}},setTimeout(){},clearTimeout(){}});
 const run=s=>vm.runInContext(s,env);
 for(const m of fs.readFileSync('index.html','utf8').matchAll(/<script(?: src="([^"?]+)[^"]*")?>([\s\S]*?)<\/script>/g))run(m[1]?fs.readFileSync(m[1],'utf8'):m[2]);
 for(const tab of ['today','day','week','calendar','tasks','review','more','habits','music','focus','settings','strategy','management']){env.go(tab);assert.ok(elements.app.innerHTML.length>100)}
@@ -44,19 +44,19 @@ run(`const NativeDate=Date;Date=class extends NativeDate{constructor(...args){su
 assert.ok(env.missedPanel('2026-12-14').includes('残っている予定を再調整'));
 env.registerMissed(0);
 assert.equal(run('state.missedTimes.length'),1);
-assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'20:00');
+assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'20:30');
 assert.equal(run("dayItems(selected).find(e=>e.category==='仕事').start"),'09:00');
 env.undoRecovery();
 assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'07:00');
 assert.equal(run('state.missedTimes[0].summary'),'旧記録');
 run("state.missedTimes=[];weekCache.clear();$('missStart').value='06:00';$('missEnd').value='09:30';$('missReason').value='睡眠・移動'");
 env.registerMissed();
-assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').end"),'20:20');
+assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').end"),'20:50');
 
 // Regression: auto-repair a stored record once, keep work and undo.
 run("state.missedTimes=[{date:selected,start:'06:00',end:'09:30',resume:selected+' 10:57',study:60,summary:'旧記録',earlierSlots:[]}];state.agendaEdits={};delete state.settings.recoveryRepairV23;weekCache.clear()");
 env.repairPendingRecovery();
-assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'20:00');
+assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'20:30');
 assert.equal(run("dayItems(selected).find(e=>e.category==='仕事').start"),'09:00');
 assert.ok(env.timetable('2026-12-14',[]).includes('未実行時間 06:00–09:30'));
 assert.ok(!env.timetable('2026-12-14',[]).includes('data-category="振替元"'));
@@ -66,19 +66,22 @@ assert.ok(env.recoveryNotice('2026-12-14').includes('残っている予定を再
 console.log('PASS: legacy recovery, protected work, separate marker, undo');
 run("const oldBooking=dayItems(selected).find(e=>e.category==='簿記論');state.agendaEdits[oldBooking.id]={...oldBooking,custom:true,start:'18:00',end:'18:20',status:'予定'};state.missedTimes[0].summary=oldBooking.name+' → '+selected+' 18:00〜18:20';weekCache.clear()");
 env.repairOfficeRecoveryV24();
-assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'20:00');
+assert.equal(run("dayItems(selected).find(e=>e.category==='簿記論').start"),'20:30');
 assert.ok(run("dayItems(selected).some(e=>e.category==='移動'&&e.start==='18:00'&&e.end==='19:00')"));
-assert.ok(run("dayItems(selected).some(e=>e.category==='食事'&&e.start==='19:00'&&e.end==='20:00')"));
-assert.ok(run("weekly(selected).slots.filter(s=>s.date===selected).every(s=>s.end<=1080||s.start>=1220)"));
+assert.ok(run("dayItems(selected).some(e=>e.category==='食事'&&e.start==='19:30'&&e.end==='20:30'&&e.name.includes('入浴'))"));
+assert.ok(run("weekly(selected).slots.filter(s=>s.date===selected).every(s=>s.end<=1080||s.start>=1250)"));
 console.log('PASS: v23 office recovery migration and protected evening');
 run("state.days[selected]={type:'office'};weekCache.clear()");
-assert.equal(run("dayItems(selected).find(e=>e.category==='有酸素運動').end"),'21:30');
-assert.equal(run("dayItems(selected).find(e=>e.category==='入浴').start"),'22:30');
-assert.ok(run("releasedTimes(selected).some(r=>r.start==='21:30'&&r.end==='22:30')"));
-assert.ok(run("weekly(selected).slots.some(s=>s.date===selected&&s.start===1290&&s.end===1320&&s.kind==='available')"));
-assert.ok(run("dayItems(selected).some(e=>e.nightly&&e.start==='22:00'&&e.end==='22:30')"));
+assert.equal(run("dayItems(selected).find(e=>e.category==='有酸素運動').end"),'19:30');
+assert.equal(run("dayItems(selected).find(e=>e.name.includes('入浴')).start"),'19:30');
+assert.ok(run("releasedTimes(selected).some(r=>r.start==='21:00'&&r.end==='22:30')"));
+assert.ok(run("weekly(selected).slots.some(s=>s.date===selected&&s.start===1290&&s.end===1340&&s.kind==='available')"));
+assert.ok(run("dayItems(selected).some(e=>e.nightly&&e.start==='22:30'&&e.end==='23:00')"));
 run("state.days[selected].type='remote';weekCache.clear()");
-assert.equal(run("dayItems(selected).find(e=>e.category==='有酸素運動').end"),'20:30');
-assert.equal(run("mins(dayItems(shift(selected,1)).find(e=>e.category==='筋トレ').end)-mins(dayItems(shift(selected,1)).find(e=>e.category==='筋トレ').start)"),90);
-console.log('PASS: cardio duration, unchanged strength and bath, automatic released time');
+assert.equal(run("dayItems(selected).find(e=>e.category==='有酸素運動').end"),'18:30');
+assert.equal(run("mins(dayItems(shift(selected,1)).find(e=>e.category==='筋トレ').end)-mins(dayItems(shift(selected,1)).find(e=>e.category==='筋トレ').start)"),60);
+console.log('PASS: cardio duration, strength and evening routine, automatic released time');
 (async()=>{const before=run('JSON.stringify(state)');await env.restore({files:[{text:async()=>'{bad'}]});assert.equal(run('JSON.stringify(state)'),before);await env.restore({files:[{text:async()=>before}]});assert.equal(db.get('study-os-local-v1-before-restore'),before);assert.equal(run("state.logs.find(l=>l.taskId==='test').minutes"),5);console.log('PASS: screens, timer, library, planner, exports, period, backup and restore')})().catch(e=>{console.error(e);process.exitCode=1});
+
+// Run the dated rollover fixtures under the existing regression workflow.
+require('./tests/replan.test.cjs');

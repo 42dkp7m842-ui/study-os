@@ -519,7 +519,7 @@ function lessonStatusKey(date,slot){
 }
 function studyProgress(date,row,taskId,choice){
   const planned=mins(row.end)-mins(row.start);
-  const actual=state.logs.filter(l=>!l.autoKey&&l.date===date&&l.planStart===row.start&&l.taskId===taskId)
+  const actual=state.logs.filter(l=>(!l.autoKey||l.supplement)&&l.date===date&&l.planStart===row.start&&l.taskId===taskId)
     .reduce((sum,l)=>sum+Number(l.minutes),0);
   const status=choice==='実施済'?'実施済':actual>=planned?'実施済':actual>0?'一部実施':choice==='一部実施'?'予定':choice||'予定';
   return {planned,actual,status};
@@ -546,6 +546,7 @@ function timetableEntry(date,row,item){
   const elapsedSlot=date<today()||date===today()&&row.end<=hh(new Date().getHours()*60+new Date().getMinutes());
   const status=study&&elapsedSlot&&rawStatus==='予定'?'未実施':rawStatus;
   const marks=study?{'予定':'○','一部実施':'◐','実施済':'✓','未実施':'−'}:{'予定':'○','実施済':'✓','未実施':'−'};
+  const badge=row.pickId?' · 今日に割当':'';
   const detail=progress?.actual?` · 実績 ${progress.actual}分 / 予定 ${progress.planned}分${status==='一部実施'?' · 残り '+(progress.planned-progress.actual)+'分':''}`:'';
   const options=Object.entries(marks).map(([value,mark])=>
     `<option value="${value}" ${status===value?'selected':''}>${mark} ${value}</option>`
@@ -554,10 +555,10 @@ function timetableEntry(date,row,item){
     ? `editItem('${date}',${row.index})`
     : `editRecovery('${date}','${row.start}','${row.end}','${row.subject}')`;
   return `<div class="timetable-entry" data-tone="${weekBlockKind(row)}" data-status="${esc(status)}">
-    <button data-index="${row.index}" data-study="${study?'1':'0'}" data-material="${row.materialItem?'1':'0'}" draggable="${row.index>=0&&!lesson&&!item?.missed}" ondragstart="event.dataTransfer.setData('application/x-agenda',JSON.stringify(['${date}',${row.index}]))" oncontextmenu="event.preventDefault();this.click()" class="agenda-row secondary" data-category="${esc(row.category)}" onclick="openExecutiveDetail(this)">
-      <b class="entry-time">${row.start}<small>${row.end}</small></b><span class="exec-entry-body"><span class="entry-title">${esc(row.name)}</span><small>${mins(row.end)-mins(row.start)}分 · ${esc(row.category)}${detail}</small></span>
+    <button data-index="${row.index}" data-study="${study?'1':'0'}" data-pick="${esc(row.pickId||'')}" data-material="${row.materialItem?'1':'0'}" draggable="${row.index>=0&&!lesson&&!item?.missed}" ondragstart="event.dataTransfer.setData('application/x-agenda',JSON.stringify(['${date}',${row.index}]))" oncontextmenu="event.preventDefault();this.click()" class="agenda-row secondary" data-category="${esc(row.category)}" onclick="openExecutiveDetail(this)">
+      <b class="entry-time">${row.start}<small>${row.end}</small></b><span class="exec-entry-body"><span class="entry-title">${esc(row.name)}</span><small>${mins(row.end)-mins(row.start)}分 · ${esc(row.category)}${badge}${detail}</small></span>
     </button>
-    <div class="exec-status-control"><span aria-hidden="true">${marks[status]||"○"}</span><select class="quick-status" aria-label="${esc(row.name)}の実施状況" data-date="${date}" data-item="${separate?'':esc(item.id)}" data-key="${esc(key)}" data-start="${row.start}" data-end="${row.end}" data-task="${esc(taskId)}" data-subject="${esc(row.category)}" data-title="${esc(row.name)}" onchange="saveTimetableStatus(this)">${options}</select></div>
+    <div class="exec-status-control"><span aria-hidden="true">${marks[status]||"○"}</span><select class="quick-status" aria-label="${esc(row.name)}の実施状況" data-date="${date}" data-item="${separate?'':esc(item.id)}" data-key="${esc(key)}" data-start="${row.start}" data-end="${row.end}" data-task="${esc(taskId)}" data-subject="${esc(row.category)}" data-title="${esc(row.title||row.name)}" onchange="saveTimetableStatus(this)">${options}</select></div>
     ${lesson?tacLectureLink(taskId,row.subject,row.title):''}
     ${!row.materialItem&&row.category==='簿記論'&&date===today()?`<div class="bookkeeping-bridge" data-bookkeeping-date="${date}"><a href="https://42dkp7m842-ui.github.io/bookkeeping-lab/#dailySteps">今日の簿記論演習へ →</a><small data-bookkeeping-progress>進捗未確認（演習履歴を同期してください）</small></div>`:''}
   </div>`;
@@ -583,13 +584,14 @@ function saveTimetableStatus(field){
   if(item){
     const entry=dayItems(date).find(e=>e.id===item);
     if(!entry)return;
-    if(!agendaWrite(()=>{state.agendaEdits[item]={...entry,status:value};}))state.logs=priorLogs;
+    if(!agendaWrite(()=>{state.agendaEdits[item]={...entry,status:value,fillRemaining:value==='実施済'&&entry.status==='一部実施'};}))state.logs=priorLogs;
   }else{
     state.scheduleStatus??={};
     const previous=state.scheduleStatus[key];
     if(value==='実施済'&&key.startsWith('[')){
       const slot=planSlots(date).find(s=>s.date===date&&lessonStatusKey(date,s)===key);
-      if(slot){state.lessonRecords??={};state.lessonRecords[key]=lessonRecord(date,slot);}
+      if(slot){state.lessonRecords??={};state.lessonRecords[key]=lessonRecord(date,slot);
+       if(studyProgress(date,slot,slot.id).actual>0)state.lessonRecords[key].fillRemaining=true;}
     }
     state.scheduleStatus[key]=value;
     if(!save()){
@@ -662,12 +664,13 @@ function openExecutiveDetail(button){
    if(!Array.from(field.options).some(o=>o.value===value)||field.value===value)continue;
    add(label,()=>saveTimetableStatus({dataset:data,value}));
  }
- add('予定を編集',()=>{
+ if(button.dataset.pick&&data.date===today())add('今日の割り当てを確認',()=>Replan.open());
+ else add('予定を編集',()=>{
    const index=Number(button.dataset.index);
    if(Number.isInteger(index)&&index>=0)editItem(data.date,index);
    else editRecovery(data.date,data.start,data.end,data.subject);
  });
- if(study&&button.dataset.material!=='1')add('振替を確認',()=>{selected=data.date;go('day');showRecovery(data.start,data.end)});
+ if(study&&!button.dataset.pick&&button.dataset.material!=='1')add('振替を確認',()=>{selected=data.date;go('day');showRecovery(data.start,data.end)});
  d.addEventListener('cancel',e=>{e.preventDefault();close()});document.body.append(d);d.showModal();
 }
 function weekBlockKind(row){
@@ -788,10 +791,10 @@ function syncStudyLogs(){
   for(const e of Object.values(state.agendaEdits||{})){
     if(e.deleted||e.status!=='実施済')continue;
     if(e.materialTaskId){
-      wanted.set(e.id,{date:e.date,planStart:e.start,minutes:e.actual??(mins(e.end)-mins(e.start)),subject:e.materialSubject,taskId:e.materialTaskId,title:e.name});
+      wanted.set(e.id,{date:e.date,planStart:e.start,minutes:e.actual??(mins(e.end)-mins(e.start)),subject:e.materialSubject,taskId:e.materialTaskId,title:e.name,fillRemaining:e.fillRemaining});
     }else if(accountingSubjects.includes(e.category)){
       const taskId=e.category==='簿記論'?'studying-boki':'studying-zai';
-      wanted.set(e.id,{date:e.date,planStart:e.start,minutes:e.actual??(mins(e.end)-mins(e.start)),subject:e.category,taskId,title:e.name});
+      wanted.set(e.id,{date:e.date,planStart:e.start,minutes:e.actual??(mins(e.end)-mins(e.start)),subject:e.category,taskId,title:e.name,fillRemaining:e.fillRemaining});
     }else if(['FAR','国徴'].includes(e.category)){
       for(const s of lessons(e.date).filter(s=>s.subject===e.category&&s.start>=e.start&&s.end<=e.end)){
         const key=lessonStatusKey(e.date,s);
@@ -802,9 +805,13 @@ function syncStudyLogs(){
   const manual=state.logs.filter(l=>!l.autoKey),old=new Map(state.logs.filter(l=>l.autoKey).map(l=>[l.autoKey,l]));
   const automatic=[];
   for(const [key,record] of wanted){
-    const same=manual.some(l=>l.date===record.date&&l.taskId===record.taskId&&l.planStart===record.planStart);
-    if(same)continue;
-    automatic.push({...record,id:old.get(key)?.id||uid(),autoKey:key,accuracy:null,reason:'',created:old.get(key)?.created||Date.now()});
+    const measured=manual.filter(l=>l.date===record.date&&l.taskId===record.taskId&&l.planStart===record.planStart);
+    // Completing a previously partial slot must not erase its timed entries
+    // or charge the entire duration a second time. Old logs keep their meaning.
+    const used=measured.reduce((sum,l)=>sum+Number(l.minutes),0);
+    if(measured.length&&(!record.fillRemaining||used>=record.minutes))continue;
+    const credit=measured.length?{...record,minutes:record.minutes-used,supplement:true}:record;
+    automatic.push({...credit,id:old.get(key)?.id||uid(),autoKey:key,accuracy:null,reason:'',created:old.get(key)?.created||Date.now()});
   }
   state.logs=manual.concat(automatic);
   weekCache.clear();

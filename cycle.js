@@ -162,8 +162,8 @@ function paceDetail(){const date=today(),tasks=state.tasks.filter(t=>t.subject==
 function capturePlan(date){
  if(date!==today())return;
  const slots=planSlots(date).filter(s=>s.date===date),oldRollover=state.rolloverPlans?.[date],rollChanged=captureRolloverPlan(date,slots);
- const byTask=slots.filter(s=>['required','material'].includes(s.kind)).map(s=>({id:s.id,subject:s.subject,start:s.start,end:s.end}));
- for(const e of dayItems(date).filter(e=>accountingSubjects.includes(e.category)))byTask.push({id:e.category==='簿記論'?'studying-boki':'studying-zai',subject:e.category,start:e.start,end:e.end});
+ const byTask=slots.filter(s=>s.pickId||['required','material'].includes(s.kind)).map(s=>({id:s.id,subject:s.subject,start:s.start,end:s.end,sourceKey:s.sourceKey}));
+ for(const e of dayItems(date).filter(e=>accountingSubjects.includes(e.category)))byTask.push({id:e.category==='簿記論'?'studying-boki':'studying-zai',subject:e.category,start:e.start,end:e.end,title:e.name});
  const record={type:typeOf(date),tasks:byTask};const previous=state.dailyPlans?.[date];
  if(!rollChanged&&previous&&JSON.stringify(previous.current)===JSON.stringify(record))return;
  state.dailyPlans??={};state.dailyPlans[date]={original:previous?.original||record,current:record};
