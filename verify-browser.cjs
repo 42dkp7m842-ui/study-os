@@ -43,7 +43,7 @@ const assert=require('node:assert/strict');
  assert.ok((await guide.innerText()).includes('残り10分'));
  assert.ok(await guide.locator('a[href="./daily-guide.html"]').count()>0);
  await guide.locator(':scope > summary').click();
- assert.equal(await page.locator('a[href="shortcuts://run-shortcut?name=StudyOS-AppBlock"]').count(),1);
+ assert.equal(await page.locator('a.app-launch[href="shortcuts://run-shortcut?name=StudyOS-AppBlock"]').count(),1);
  console.log('PASS picker, persistence, undo, close and manual');
  for(const name of ['予定','教材','分析','その他','今日']){await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();assert.ok(await page.locator('main').innerText());}
  await page.getByRole('button',{name:'分析',exact:true}).click();await analysis();
