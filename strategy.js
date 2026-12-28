@@ -26,7 +26,7 @@ function saveStrategyDates(){
  mutate(()=>{state.settings.farExam=dates.FAR;delete dates.FAR;state.settings.examDates=dates});
 }
 function strategyView(){
- const date=today(),tasks=state.tasks.filter(t=>t.subject==='FAR'),logs=state.logs.filter(l=>l.subject==='FAR'&&l.date<=date),week=logs.filter(l=>l.date>=weekStart(date)),month=logs.filter(l=>l.date.startsWith(date.slice(0,7)));
+ const date=today(),tasks=Study.materials(date).filter(t=>t.subject==='FAR'),logs=state.logs.filter(l=>l.subject==='FAR'&&l.date<=date),week=logs.filter(l=>l.date>=weekStart(date)),month=logs.filter(l=>l.date.startsWith(date.slice(0,7)));
  const sum=rows=>rows.reduce((n,l)=>n+(Number.isFinite(l.minutes)?Math.max(0,l.minutes):0),0);
  const scores=rows=>rows.map(l=>l.accuracy).filter(n=>Number.isFinite(n)&&n>=0&&n<=100);
  const accuracy=rows=>{const s=scores(rows);return s.length?Math.round(s.reduce((n,v)=>n+v,0)/s.length)+'%（'+s.length+'件）':'未記録'};

@@ -1,6 +1,6 @@
 // Weekly records use local ISO Mondays. Reading a dashboard never mutates a backup.
 const Board=(()=>{
- const modes=['通常稼働','縮小稼働','最低稼働','復旧モード'];
+ const modes=['通常稼働','縮小稼働','最低稼働','復旧モード','休養'];
  const agenda=[['週次決算・予実確認',10],['差異分析・課題抽出',10],['経営改善・意思決定',10],['翌週業務計画の自主策定',20],['ChatGPTレビュー',5],['計画承認・議事録',5]];
  const defaults={sop:'教材を開く → 通知を切る → 計測開始 → 実績と次の一手を記録',rule:'日曜は原則休息。遅れは平日の予備枠から調整し、睡眠を守る。'};
  const data=()=>state.management||{},week=d=>data().weeks?.[weekStart(d)]||{},day=d=>data().days?.[d]||{};
@@ -20,11 +20,9 @@ const Board=(()=>{
   return [{id:date+'/management',board:true,date,origin:date,start,end:hh(mins(start)+(fri?15:saturdayAway(date)?30:60)),category:'経営',fixed:true,name:fri?'週次仮締め・会議準備':kinds.slice(0,levels(date)+1).join('・')+'経営会議'}];
  }
  function stats(w){
-  const r=week(w),dates=weekDays(w),logs=state.logs.filter(l=>dates.includes(l.date));
-  const actual=logs.reduce((s,l)=>s+l.minutes,0),plan=dates.map(d=>capacity(d).freeRequired);
-  const initial=r.initial??plan.reduce((a,b)=>a+b,0),budget=r.revised??initial;
-  const remaining=plan.reduce((s,n,i)=>s+(dates[i]>today()?n:dates[i]===today()?Math.max(0,n-logs.filter(l=>l.date===today()).reduce((a,b)=>a+b.minutes,0)):0),0);
-  return {actual,initial,budget,forecast:actual+(r.remaining??remaining),days:new Set(logs.filter(l=>l.minutes>0).map(l=>l.date)).size,focus:logs.filter(l=>l.focus?.isolated).length};
+  const r=week(w),balance=Study.week(w),{logs,actual}=balance;
+  const initial=r.initial??balance.total,budget=r.revised??initial,remaining=balance.forecast-actual;
+  return {actual,initial,budget,balance,forecast:actual+(r.remaining??remaining),days:new Set(logs.filter(l=>l.minutes>0).map(l=>l.date)).size,focus:logs.filter(l=>l.focus?.isolated).length};
  }
  function record(change,redraw=true){
   const before=state.management;
@@ -44,9 +42,9 @@ const Board=(()=>{
  function operations(next){
   const d=today(),r=week(d),a=day(d),i=Math.max(0,modes.indexOf(a.mode)),s=stats(weekStart(d));
   const action=a.action||r.instruction||next?.title||'明日の教材を1つ準備する';
-  const steps=['時間割の順に実行', '最優先の1件を25分', '教材を開き5分だけ着手','未実施を確認し、予備枠へ振替後に15分再開'];
+  const steps=['時間割の順に実行', '最優先の1件を25分', '教材を開き5分だけ着手','復習・未完了を優先して再開','生活予定を守り、残りは翌日以降へ'];
   const rest=dow(d)===0&&!weekendLearning(d)&&a.mode==null;
-  return `<section class="mc card"><div class="mc-row"><strong>業務指示書</strong><select aria-label="本日の稼働" onchange="Board.setDay('mode',+this.value)">${rest?'<option selected disabled>休息日</option>':''}${modes.map((x,j)=>`<option value="${j}" ${!rest&&i===j?'selected':''}>${x}</option>`).join('')}</select></div>
+  return `<section class="mc card"><div class="mc-row"><strong>業務指示書</strong><select aria-label="本日の稼働" onchange="Recovery.open(+this.value);this.value='${i}'">${rest?'<option selected disabled>休息日</option>':''}${modes.map((x,j)=>`<option value="${j}" ${!rest&&i===j?'selected':''}>${x}</option>`).join('')}</select></div>
   <p>${rest?'プライベートを優先。緊急時だけ稼働を選択。':esc(action)+(next&&action!==next.title?'<br><small>集中対象　'+esc(next.title)+'</small>':'')+'<br><small>'+steps[i]+'</small>'}</p>
   <progress aria-label="週予算に対する実績" max="${s.budget||1}" value="${s.actual}"></progress>
   <div class="mc-row"><small>今週　${fmt(s.actual)} / ${fmt(s.budget)}</small>${next&&!rest?`<button onclick="Board.start()">${state.timer?'計測中':'集中へ'} →</button>`:''}</div>
@@ -55,8 +53,7 @@ const Board=(()=>{
  }
  function start(){
   if(state.timer)return go('focus');
-  document.querySelector('.next-action button')?.click();
-  if($('duration'))$('duration').value=[25,25,5,15][Math.max(0,modes.indexOf(day(today()).mode))];
+  const r=Study.next(today());if(r)startTimer(r.id,r.subject,r.start,[25,25,5,15,5][Math.max(0,modes.indexOf(day(today()).mode))]);
  }
  function open(d=today()){cursor=weekStart(d);period=0;positions.board=0;go('board')}
  function range(w){
@@ -82,6 +79,9 @@ const Board=(()=>{
   const r=week(w),end=shift(w,6),asOf=end<today()?end:today();
   const timeGoal=s.budget>0?fmt(s.actual)+' / '+fmt(s.budget)+'（'+Math.round(100*s.actual/s.budget)+'%）':fmt(s.actual)+'（目標時間未設定）';
   const rows=['今週の学習時間　'+timeGoal,'稼働日　'+s.days+' / '+(r.activeTarget??6)+'日'];
+  const far=s.balance.far;
+  if(far?.target)rows.push('FAR　'+fmt(far.done)+' / '+fmt(far.target)+'　見込み不足 '+fmt(far.short));
+  rows.push('全科目の着地見込み　'+fmt(s.forecast)+'　／　科目別の不足合計 '+fmt(s.balance.short));
   if(r.goal)rows.unshift('今週の目標　'+r.goal);
   if(r.kpi)rows.push(r.kpi+' ／ 実績 '+(r.result||'未記入'));
   const goals=goalList().filter(g=>g.subject&&!g.done&&goalDateOK(g.date)&&g.date>=asOf).sort((a,b)=>a.date.localeCompare(b.date));
@@ -104,13 +104,16 @@ const Board=(()=>{
   return `<section class="mc-cover report-cover"><div class="report-eyebrow"><small>MANAGEMENT &amp; CO.</small><small>WEEKLY / ${(w==='2026-12-28'||saturdayAway(shift(w,5)))?30:60} MIN</small></div><h2>週報<span>Weekly Review</span></h2><div class="report-meta"><span>${w} 〜 ${shift(w,6)}</span><span>${w==='2026-12-28'?'1/4（月）振替':'土曜'} ${time}–${hh(mins(time)+((w==='2026-12-28'||saturdayAway(shift(w,5)))?30:60))}</span></div></section>
   <form class="card weekly-form" onsubmit="event.preventDefault();Board.submit(this,'weekly')">
   ${week(shift(w,-7)).plan?'<p><small>前週に決めた今週の予定</small><br>'+esc(week(shift(w,-7)).plan)+'</p>':''}
+  <h3>今週の結果</h3><pre>${esc(progress)}</pre>
   <small class="report-step">01 / REFLECTION</small>
   ${managementField('reflection','今週はどうだったか',saved?.reflection??r.minutes,'memo')}
-  <small class="report-step">02 / PERFORMANCE</small><h3>目標に対する現在地</h3><pre>${esc(progress)}</pre>
+  <small class="report-step">02 / NEXT STEP</small>
   ${managementField('comment','進み具合について一言（任意）',saved?.comment,'memo')}
   <small class="report-step">03 / NEXT WEEK</small>
   ${managementField('plan','来週の予定',r.plan,'memo')}
-  <button>週報を保存</button>${saved?'<small role="status">保存済み · '+esc(saved.date)+'</small>':''}</form>
+  <label>来週の学習予算（分）<input type="number" min="0" max="10080" name="nextBudget" value="${r.nextBudget??stats(shift(w,7)).budget}"></label>
+  <button>週報と来週案を保存</button>${saved?'<small role="status">保存済み · '+esc(saved.date)+'</small>':''}</form>
+  <div class="actions"><button class="secondary" onclick="selected='${shift(w,7)}';go('week')">来週の時間割を開く</button>${r.plan&&r.nextBudget!=null?'<button class="secondary" onclick="Board.approve()">保存済みの案を来週に反映</button>':''}</div>
   <details class="card"><summary>過去の週報・週の切り替え</summary>
   <label>表示する週<input type="date" value="${w}" onchange="if(this.value)Board.open(this.value)"></label><button class="secondary" onclick="Board.open()">今週へ戻る</button>${archive||'<p>保存した週報がここに並びます。</p>'}</details>`;
  }
@@ -124,7 +127,7 @@ const Board=(()=>{
   <section class="card"><h3>${esc(r.goal||'今週の経営目標を設定')}</h3><div class="mc-grid">${cards.map(([k,v])=>`<div><small>${k}</small><strong>${fmt(v)}</strong></div>`).join('')}</div>
   <progress max="${s.budget||1}" value="${s.actual}"></progress><p>予算差異　${s.actual-s.budget}分　／　着地差異　${s.forecast-s.budget}分</p>
   <p>KPI　稼働 ${s.days} / ${r.activeTarget??6}日<br>先行指標　スマホ隔離 ${s.focus} / ${r.focusTarget??6}回</p>
-  <small>当初の仮値は必須枠の利用可能時間。残り見込みが未指定なら、見込みは実績＋今日の残り必須分＋翌日以降の必須分。</small></section>
+  <small>仮予算は全科目の週間目標合計。残り見込みの指定がなければ、実績に今から実施できる予定を加算します。</small></section>
   ${section('目標・指標・時間予算',form('target',field('goal','経営目標',r.goal)+field('activeTarget','稼働日目標',r.activeTarget??6,'number','required')+field('focusTarget','スマホ隔離セッション目標',r.focusTarget??6,'number','required')+(r.initial==null?field('initial','当初予算（分・保存後固定）',s.initial,'number','required'):'')+field('revised','修正予算（分・空欄で当初に戻す）',r.revised,'number')+field('instruction','今週の業務指示',r.instruction)))}
   <section class="card"><h3>経営会議　${moved?'2027-01-04':sat}</h3><p>${moved?'月':'金 22:15–22:30　週次仮締め・準備<br>土'} ${time}–${hh(mins(time)+((w==='2026-12-28'||saturdayAway(shift(w,5)))?30:60))}　${b?.name||'経営会議'}</p>
   ${clash.length?'<p role="alert">重複あり　'+esc(clash.join('、'))+'。予定または会議時刻を調整してください。</p>':''}
@@ -134,7 +137,7 @@ const Board=(()=>{
   ${agenda.map(([name,standardLen],i)=>{const len=moved||saturdayAway(sat)?[5,5,5,10,2,3][i]:standardLen;let t=hh(at);at+=len;return `<label class="mc-step"><input type="checkbox" ${r['step'+period+i]?'checked':''} onchange="Board.tick(${i},this.checked)">${t}　${name}（${len}分）</label>`}).join('')}</section>
   ${section('任意指標・補足記録',form('extra',supplement.map(([k,l,t])=>managementField(k,l,r[k],t)).join('')))}
   ${section('02 ・ 03　差異分析と改善施策',form('reason',field('reason','予算との差が生じた理由',r.reason))+(r.issues||[]).map((x,i)=>`<label><input type="checkbox" ${x.done?'checked':''} onchange="Board.resolve(${i},this.checked)">${esc(x.issue)} ／ ${esc(x.due)}</label><p>根因　${esc(x.cause)}<br>施策　${esc(x.fix)}</p>`).join('')+form('issue',['課題','根本原因','改善施策','期限'].map((x,i)=>field(['issue','cause','fix','due'][i],x,'',i===3?'date':'text','required')).join(''),'課題を登録')+(r.decisions||[]).map(x=>'<p>'+esc(x.date+'　'+x.text)+'</p>').join('')+form('decision',field('text','決定事項と判断理由','','text','required'),'決定を記録'))}
-  ${section('04　翌週計画を作る',form('plan',managementField('plan','自分で決める翌週の行動',r.plan??n.instruction,'memo')+field('nextBudget','翌週予算（分）',r.nextBudget??stats(shift(w,7)).budget,'number','required'),'案を保存'))}
+  <p>翌週の行動と予算は、上の週報で編集できます。</p>
   ${section('05　週次経営報告書・ChatGPTレビュー','<pre>'+esc(report(w))+'</pre><textarea id="mcText" readonly rows="7">'+esc(promptText(w))+'</textarea><button onclick="Board.copy(this)">レビュー依頼文をコピー</button>')}
   ${section('06　計画承認・議事録',form('notes',managementField('notes',kinds[period]+'議事録・レビュー結果',r[noteKeys[period]],'memo'))+'<p>'+esc(r.plan||'翌週案を保存してください')+' ／ '+(r.nextBudget??'—')+'分</p><button onclick="Board.approve()">翌週へ承認反映</button><p>'+esc(r.approved||'未承認')+'</p>')}
   ${section('承認済み報告書', (r.approvals||[]).slice().reverse().map(a=>'<details><summary>'+esc(a.date)+'</summary><pre>'+esc(a.report)+'</pre></details>').join('')||'承認履歴なし')}
@@ -147,7 +150,8 @@ const Board=(()=>{
   if(key==='weekly'){
    const w=monday(),summary={date:today(),reflection:v.reflection.trim(),comment:v.comment.trim(),plan:v.plan.trim(),position:position(w,stats(w))};
    return update(w,r=>{
-    if(r.plan!==summary.plan)delete r.approved;
+    if(r.plan!==summary.plan||v.nextBudget!==r.nextBudget)delete r.approved;
+    if('nextBudget' in v)r.nextBudget=v.nextBudget;
     r.plan=summary.plan;r.weeklyReport=summary;
    });
   }

@@ -103,19 +103,21 @@ test('Partial then complete credits the difference once. Undoing completion keep
 });
 test('Uncompleted and partial picks reappear on later study days. TBS and off days are protected',()=>{
  const r=boot('2026-12-29T07:10:00');
- assert.ok(r("pick('mcq-0','swap',40)"));
+ assert.ok(r("pick('mcq-18','swap',40)"));
  r("record(rows().find(r=>r.pickId),'一部実施');refresh('2026-12-30T07:10:00')");
- assert.equal(r("candidate('mcq-0').left"),115);
- assert.equal(r("candidate('mcq-0').group"),'missed');
+ assert.equal(r("candidate('mcq-18').total"),115);
+ assert.equal(r("candidate('mcq-18').todayBooked"),60);
+ assert.equal(r("candidate('mcq-18').left"),55);
+ assert.equal(r("candidate('mcq-18').group"),'missed');
  assert.equal(r("candidate('tbs-0')"),undefined);
- assert.equal(r("step().next"),undefined);
- assert.ok(r("pick('mcq-0','free',25)"));
+ assert.equal(r("studyProgressMap(today()).get('mcq-18').next"),undefined);
+ assert.ok(r("pick('mcq-18','free',25)"));
  r("refresh('2027-01-01T07:00:00')");
- assert.equal(r("candidate('mcq-0').left"),115);
- assert.equal(r("Replan.windows(Replan.snapshot(),candidate('mcq-0')).length"),0);
+ assert.equal(r("candidate('mcq-18').left"),115);
+ assert.equal(r("Replan.windows(Replan.snapshot(),candidate('mcq-18')).length"),0);
  assert.equal(r("rows().length"),0);
  r("refresh('2027-01-10T10:00:00')");
- assert.equal(r("Replan.windows(Replan.snapshot(),candidate('mcq-0')).length"),0);
+ assert.equal(r("Replan.windows(Replan.snapshot(),candidate('mcq-18')).length"),0);
  r("refresh('2027-01-15T05:00:00')");
  assert.ok(r("candidate('tbs-0')"));
 });
@@ -139,11 +141,11 @@ test('Daily bookkeeping is tracked by occurrence. No double booking or double co
  r("record(rows().find(r=>r.pickId),'実施済');refresh('2026-12-29T07:20:00')");
  assert.equal(r("Replan.snapshot().list.some(x=>x.id==='studying-boki'&&x.from==='2026-12-28')"),false);
 });
-test('All versioned scripts/styles and the v86 manual are in the offline release',()=>{
+test('All versioned scripts/styles and the v87 manual are in the offline release',()=>{
  const worker=read('sw.js');
- assert.match(html,/id="embedded-user-guide"[\s\S]+2026年12月28日 更新 · v86/);
+ assert.match(html,/id="embedded-user-guide"[\s\S]+2026年12月28日 更新 · v87/);
  for(const [,url] of html.matchAll(/(?:src|href)="(\.\/[^"]+\.(?:css|js)\?v=[^"]+)"/g))assert.ok(worker.includes("'"+url+"'"),url);
- assert.match(worker,/study-os-v86-/);
+ assert.match(worker,/study-os-v87-/);
 });
 
 test('Approved carryover is independent of a later booking. Unapproved imports are never assigned',()=>{
@@ -205,4 +207,100 @@ test('A missed hand-picked slice gets the next normal opening without inflating 
  r("record(rows()[0],'実施済');refresh('2027-01-07T05:30:00')");
  assert.notEqual(r("rows()[0].id"),'mcq-18');
  assert.equal(r("candidate('mcq-18').total"),105);
+});
+
+test('Elapsed study is a real deficit. Bookkeeping comes next, the commute is protected and the board uses every subject',()=>{
+ const r=boot('2027-01-11T05:30:00');
+ r("document.querySelector=q=>q.startsWith('meta')?{}:null;when='2027-01-11T07:10:00';resumeToday()");
+ assert.equal(r("paintedAt"),'2027-01-11 430');
+ assert.equal(r("Study.week(today()).far.short"),50);
+ assert.equal(r("Study.next(today()).id"),'studying-boki');
+ assert.equal(r("Study.week(today()).total"),1380);
+ assert.equal(r("Board.stats(weekStart(today())).budget"),1380);
+ assert.ok(r("Replan.windows(Replan.snapshot(),candidate('mcq-0')).every(w=>w.b<=480||w.a>=540)"));
+ assert.ok(r("Recovery.propose().placed.every(x=>x.end<='08:00'||x.start>='09:00')"));
+});
+test('Material completion uses actual segments and a partial review timer uses only the remaining ten minutes',()=>{
+ const r=boot('2027-01-05T05:30:00');
+ r("for(const x of rows().filter(x=>x.id==='lecture-0-7'))record(x,'実施済');const lecture=Study.materials().find(t=>t.id==='lecture-0-7')");
+ assert.equal(r('lecture.used'),75);
+ assert.equal(r('lecture.status'),'done');
+ assert.equal(r('lecture.stages.length'),0);
+ r("reset(); log('2027-01-04',120);render();const f=rows()[0];record(f,'一部実施');startTimer(f.id,f.subject,f.start,50)");
+ assert.equal(r('state.focusDraft.minutes'),10);
+ assert.equal(r('Study.materials().find(t=>t.id==="mcq-0").stages[0].left'),10);
+ assert.equal(r('step().next.due'),'2027-01-05');
+ assert.equal(r('Study.pace().average'),125/4);
+});
+test('Winter practice recognizes real stages. Only marked low accuracy shortens the next gap',()=>{
+ const r=boot('2026-12-29T07:10:00');
+ r("reset();log('2026-12-28',120);render();const due=rows().find(s=>s.repeat&&s.id==='mcq-0');record(due,'実施済')");
+ assert.equal(r('step().next.due'),'2026-12-31');
+ r("reset();log('2026-12-28',120);log(today(),15,'1日後復習｜MCQ');state.logs.at(-1).accuracy=70");
+ assert.equal(r('step().next.due'),'2026-12-31');
+ r('state.logs.at(-1).adaptive=true');
+ assert.equal(r('step().next.due'),'2026-12-30');
+ assert.equal(r('step().stages[2].due'),'');
+ r("log('2026-12-22',120,'MCQ','mcq-1');log('2026-12-18',120,'MCQ','mcq-2');when='2026-12-29T16:20:00'");
+ assert.equal(r("Replan.snapshot().list.find(x=>x.group==='review'&&x.left).id"),'mcq-2');
+});
+test('A free opening adjusts to the new minute without losing time or overwriting another row',()=>{
+ const r=boot('2026-12-29T16:07:51');
+ r("const d=Replan.snapshot(),x=candidate('mcq-18'),w=Replan.windows(d,x).find(v=>v.type==='free');when='2026-12-29T16:08:01'");
+ assert.ok(r("Replan.assign(d.day,x,w,w.a,15)"));
+ assert.equal(r("rows().find(y=>y.pickId).start"),'16:08');
+ assert.equal(r("rows().find(y=>y.pickId).end"),'16:23');
+});
+test('Reduced and rest days retain unrealized work and fixed events. Normal restores the previous slots',()=>{
+ const r=boot('2026-12-29T07:10:00');
+ r("const stamps=()=>JSON.stringify(rows().map(x=>[x.id,x.start,x.end]));const before=stamps(),original=JSON.stringify(state.dailyPlans[today()].original)");
+ assert.equal(r("Recovery.propose(1).planned"),25);
+ assert.ok(r("Recovery.apply(Recovery.propose(2,10))"));
+ r('render()');
+ assert.equal(r('Study.lessons(today()).reduce((n,x)=>n+Study.available(x),0)'),10);
+ assert.equal(r("candidate('mcq-0').group"),'missed');
+ assert.ok(r("Recovery.apply(Recovery.propose(4))"));
+ r("state=JSON.parse(localStorage.getItem(KEY));render()");
+ assert.equal(r("Study.lessons(today()).length"),0);
+ assert.equal(r("candidate('studying-boki').left"),60);
+ assert.equal(r("candidate('mcq-0').left"),120);
+ assert.ok(r("Recovery.apply(Recovery.propose(0))"));
+ r('render()');
+ assert.equal(r("stamps()"),r("before"));
+ assert.equal(r("JSON.stringify(state.dailyPlans[today()].original)"),r("original"));
+ assert.ok(r("pick('mcq-18','swap',20);Recovery.apply(Recovery.propose(4))"));
+ assert.equal(r("rows().find(x=>x.pickId).id"),'mcq-18');
+ assert.ok(r("state.timer={date:today()};Recovery.propose().error"));
+ r("state.timer=null;refresh('2027-01-01T07:00:00')");
+ assert.ok(r("Recovery.propose().error"));
+});
+test('Bulk allocation reserves selected minutes once, persists across midnight, rejects stale previews and protects original logs',()=>{
+ const r=boot();
+ r("const keys=['mcq-18','mcq-17'].map(t=>candidate(t).key);const p=Recovery.batch(keys,'tomorrow',Replan.snapshot(),Object.fromEntries(keys.map(k=>[k,15])))");
+ assert.equal(r('p.changes.length'),2);
+ assert.ok(r("Recovery.commitBatch(p)"));
+ assert.equal(r("Recovery.commitBatch(p)"),false);
+ r("state=JSON.parse(localStorage.getItem(KEY));render()");
+ assert.equal(r("candidate('mcq-18').left"),105);
+ assert.equal(r("candidate('mcq-18').future"),15);
+ assert.equal(r('Recovery.bookingStatus().filter(x=>!x.unavailable).length'),2);
+ r("Recovery.setFlag(keys,'hold');render()");
+ assert.equal(r("candidate('mcq-18').future"),15);
+ assert.equal(r('Recovery.bookingStatus().filter(x=>!x.unavailable).length'),2);
+ r("refresh('2026-12-29T05:20:00')");
+ assert.equal(r('rows().filter(x=>x.pickId).length'),2);
+ assert.ok(r('rolloverValidRows(today(),rows())'));
+ assert.equal(r("candidate('mcq-18').left"),105);
+ assert.equal(r('state.logs.length'),0);
+});
+test('Held tasks can be released and prioritized. A short bulk assignment today is reversible',()=>{
+ const r=boot();
+ r("const k=candidate('mcq-18').key;Recovery.setFlag([k],'hold');render()");
+ assert.equal(r("candidate('mcq-18').held"),true);
+ assert.equal(r("Recovery.batch([k],'week').changes.length"),0);
+ assert.ok(r("Recovery.setFlag([k],'first')"));
+ assert.equal(r("Replan.snapshot().list[0].key"),r('k'));
+ assert.ok(r("const b=Recovery.batch([k],'today',Replan.snapshot(),{[k]:15});Recovery.commitBatch(b)"));
+ assert.ok(r("const row=rows().find(x=>x.pickId);row&&Replan.undo(row.pickId)"));
+ assert.ok(r("rolloverValidRows(today(),rows())"));
 });

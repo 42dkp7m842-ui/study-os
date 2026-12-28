@@ -64,6 +64,48 @@ const assert=require('node:assert/strict');
   await page.evaluate(v=>{state=JSON.parse(v);save();render()},saved);
  }
  console.log('PASS picker, persistence, undo, close and manual');
+ const session=await page.evaluate(()=>JSON.stringify(state));
+ const restore=async()=>page.evaluate(v=>{state=JSON.parse(v);save();go('today')},session);
+ const checkWidth=async()=>assert.ok(await picker.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ const closed=async()=>assert.equal(await picker.count(),0,(await picker.locator('[role=alert]').allTextContents()).join(' '));
+ await page.locator('.restore-bar button').first().click();
+ await picker.locator('#rec-mode').selectOption('2');
+ await picker.locator('#rec-limit').selectOption('10');await checkWidth();
+ await picker.locator('.rec-apply').click();await closed();
+ assert.equal(await page.evaluate(()=>Study.lessons(today()).reduce((n,x)=>n+Study.available(x),0)),10);
+ await page.locator('.restore-bar button').first().click();
+ await picker.locator('#rec-mode').selectOption('0');
+ await picker.locator('.rec-apply').click();await closed();
+ assert.equal(await page.evaluate(()=>Recovery.mode(today())),'通常稼働');
+ await restore();
+ await page.locator('.restore-bar button').last().click();
+ await picker.locator('input[type=search]').fill('Equity Method');
+ await picker.locator('.rec-check input:visible').first().check();await checkWidth();
+ await picker.locator('.rec-dock select').selectOption('tomorrow');
+ await picker.locator('[data-preview]').click();
+ await picker.locator('[data-amount]').first().fill('15');
+ assert.ok((await picker.locator('.replan-preview').innerText()).includes('割当 15分'));
+ await checkWidth();
+ await picker.locator('.rec-apply').click();await closed();
+ await page.reload();
+ assert.equal(await page.evaluate(()=>Recovery.bookingStatus().filter(r=>!r.unavailable).length),1);
+ await page.locator('.restore-bar button').last().click();
+ await picker.locator('[data-cancel]').first().click();await closed();
+ assert.equal(await page.evaluate(()=>Recovery.upcoming().length),0);
+ await page.evaluate(()=>Nightly.open(today()));
+ await page.locator('#night-form [name=next]').fill('朝に復習を始める');
+ await page.locator('#night-form [name=approved]').check();
+ await page.locator('#night-form').getByRole('button',{name:'日報を保存'}).click();
+ assert.ok(await page.evaluate(()=>state.days[shift(today(),1)]?.nightPlan&&state.dayNotes[today()].next==='朝に復習を始める'));
+ await page.evaluate(()=>Board.open(today()));
+ await page.locator('.weekly-form [name=plan]').first().fill('復習から始める');
+ await page.locator('.weekly-form [name=nextBudget]').first().fill('1234');
+ await page.getByRole('button',{name:'週報と来週案を保存'}).click();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'保存済みの案を来週に反映'}).click();
+ assert.equal(await page.evaluate(()=>Board.stats(shift(weekStart(today()),7)).budget),1234);
+ await restore();
+ console.log('PASS recovery, bulk booking, cancellation, daily review and next week approval');
  for(const name of ['予定','教材','分析','その他','今日']){await page.getByRole('navigation').getByRole('button',{name,exact:true}).click();assert.ok(await page.locator('main').innerText());}
  await page.getByRole('button',{name:'分析',exact:true}).click();await analysis();
  assert.ok(await page.getByRole('heading',{name:'週次レビュー',exact:true}).isVisible());
@@ -111,7 +153,7 @@ const assert=require('node:assert/strict');
  assert.ok(await page.getByRole('heading',{name:'今日のスケジュール'}).isVisible());
  assert.ok(await page.getByRole('button',{name:'＋ 予定追加'}).isVisible());
  if(width<600){
-  assert.ok(await page.locator('.quick-status').first().evaluate(e=>e.getBoundingClientRect().height>=44));
+  assert.ok(await page.locator('.quick-status:visible').first().evaluate(e=>e.getBoundingClientRect().height>=44));
   assert.ok(await page.locator('nav button').first().evaluate(e=>e.getBoundingClientRect().height>=44));
  }
  const ratios=await page.locator('.timetable-entry').evaluateAll(rows=>{
