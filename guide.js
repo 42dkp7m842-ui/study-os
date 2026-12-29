@@ -24,8 +24,8 @@ const icons={
  bell:'M4 17h16l-2-3V9a6 6 0 0 0-12 0v5zM10 20q2 2 4 0'
 };
 const ico=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]||icons.book}"/></svg>`;
-const apps=GROUPS.flatMap(a=>a[1]),rhURL=apps[7][2];
-const targets={today:'./?guide=today',week:'./?guide=week',night:'./?guide=night',board:'./?guide=board',rhythm:rhURL,money:apps[9][2],rest:apps[15][2]};
+const apps=GROUPS.flatMap(a=>a[1]),defaultURL=name=>apps.find(a=>a[0]===name)[2],rhURL=defaultURL('RHYTHM');
+const targets={today:'./?guide=today',week:'./?guide=week',night:'./?guide=night',board:'./?guide=board',rhythm:rhURL,money:defaultURL('Money Plan Lab'),rest:defaultURL('LIFE PORTFOLIO')};
 let today=key(new Date()),view='today',shownWeek=week(today),picked=today,study=null,rhythm=null,agenda=null,readProblem=false,stale=false,savedRaw=null,storageOK=true,temporary=false;
 let state=blank(),migrate=false;
 try{savedRaw=localStorage.getItem(KEY);if(savedRaw!==null){const parsed=JSON.parse(savedRaw);state=normalize(parsed);migrate=parsed.version===1}}
@@ -271,7 +271,7 @@ function weekView(){
 const appURL=url=>new URL(url,'https://42dkp7m842-ui.github.io/study-os/').href;
 const allApps=()=>[...apps,...state.custom.map(c=>[c.name,'追加リンク',c.url])];
 function appsView(){
- const glyph=['week','book','notes','edit','book','notes','play','habit','bag','money','star','leaf','notes','book','leaf','star'];
+ const glyph=['week','book','notes','edit','book','notes','play','book','habit','bag','money','star','leaf','notes','book','leaf','star'];
  let n=0;
  return `<div class="between title"><h1>アプリ<span>${allApps().length}件</span></h1>${btn(ico('plus')+' 追加','add-app','btn soft')}</div>
  <div class="stack">${[...GROUPS,...(state.custom.length?[['追加したアプリ',allApps().slice(apps.length)]]:[])].map(([name,items],i)=>`<section class="panel"><div class="between"><h2>${name}</h2>${i===GROUPS.length?btn('リンクを整理','manage-apps','text-btn'):''}</div>
@@ -406,7 +406,7 @@ function settings(){
  <div><details><summary>朝・日中・夜の使い方</summary>
  <p class="minor">朝は「今日」の一番上を確認。変更から習慣、曜日、時刻を選べます。最初は月〜土の学習25分、最低限は5分です。日曜は休養が基本です。</p>
  <p class="minor">予定が崩れたら「今は難しい」を押し、量や時刻を変えます。休養は集計対象外、見送りは未達として残ります。タイマーと再開時刻は画面上の目安です。通知や自動記録はありません。</p>
- <p class="minor">夜は明日へのメモを一つ。週末は「週間」で実行日を確認し、来週の工夫を一つ保存します。「アプリ」で自分のリンクを追加できます。</p></details>
+ <p class="minor">夜は明日へのメモを一つ。週末は「週間」で実行日を確認し、来週の工夫を一つ保存します。「アプリ」の「学習・英語」にある GRAMMAR LAB は英文法の練習用です。ガイドの習慣にリンクを設定できます。文法の学習記録は別保存です。自分のリンクも追加できます。</p></details>
  <details><summary>達成の数え方</summary><p class="minor">利用開始からの対象日と旧版の記録日を月〜日ごとに集計します。最低限の達成も1日です。補助チェックは別に扱います。</p><p class="minor">学習はStudy OSの実績合計、RHYTHMは選択した習慣の達成・最低限を反映します。参照値は元の記録に合わせて変わります。手動の達成は週間アプリにも表示します。学習時間やRHYTHMの実績は増えません。</p><p class="minor">週間アプリから学習枠と実績を読み込みます。日報と週報には、ガイドに保存したメモや次の一歩を追加できます。</p></details></div>
  <section class="stack"><div><h3>ガイドのバックアップ</h3><p class="minor">追加リンクとタイマーは端末ごとに保存します。ガイド専用JSONは追加リンクも含む控えです。復元後は同期する内容も変わります。</p></div>
  ${btn(readProblem?'読み込めなかったデータを書き出す':'JSONを書き出す','export','btn secondary full')}

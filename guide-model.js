@@ -10,7 +10,8 @@ const GROUPS=[
 ['簿記論演習ツール','問題演習・PDF','https://42dkp7m842-ui.github.io/bookkeeping-lab/'],
 ['財務諸表論 理論','理論暗記','https://42dkp7m842-ui.github.io/zaim-theory-lab/'],
 ['国税徴収法 Knowledge Lab','理論・演習','https://42dkp7m842-ui.github.io/kokucho-knowledge-lab/'],
-['FLUENCY LAB','自然な英会話','https://42dkp7m842-ui.github.io/uscpa-wordlab/fluency/']
+['FLUENCY LAB','自然な英会話','https://42dkp7m842-ui.github.io/uscpa-wordlab/fluency/'],
+['GRAMMAR LAB','英文法・会話・USCPA読解','https://42dkp7m842-ui.github.io/uscpa-wordlab/grammar/']
 ]],
 ['習慣・経営',[
 ['RHYTHM','習慣の実績','https://42dkp7m842-ui.github.io/the-code/rhythm/'],
