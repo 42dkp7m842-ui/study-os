@@ -66,7 +66,7 @@ const Board=(()=>{
  function report(w){
   const r=week(w),s=stats(w),n=week(shift(w,7));
   return [range(w),'週次経営報告書 '+w+' 〜 '+shift(w,6),'目標 '+(r.goal||'未設定'),'当初 '+fmt(s.initial)+(r.initial==null?'（仮）':'')+' / 修正後 '+fmt(s.budget)+' / 実績 '+fmt(s.actual)+' / 差異 '+(s.actual-s.budget)+'分 / 見込 '+fmt(s.forecast),
-  ...(r.weeklyReport?['今週の振り返り '+r.weeklyReport.reflection,'保存時の現在地 '+r.weeklyReport.position,r.weeklyReport.comment]:[]),
+  ...(r.weeklyReport?['今週の振り返り '+r.weeklyReport.reflection,'保存時の現在地 '+r.weeklyReport.position,r.weeklyReport.comment,globalThis.HabitEngineUI?.archive(r.weeklyReport)||""]:[]),
   'KPI 稼働日 '+s.days+' / '+(r.activeTarget??6)+'日　先行指標 スマホ隔離セッション '+s.focus+' / '+(r.focusTarget??6)+'回',
   ...weekDays(w).map(d=>d+' '+(day(d).mode||(!dow(d)?'休息':modes[0]))+' '+fmt(state.logs.filter(l=>l.date===d).reduce((a,l)=>a+l.minutes,0))+' 統制 '+[0,1,2].filter(i=>day(d)[i===1?'phone':'check'+i]).length+'/3'),
   ...supplement.map(([k,l])=>l+' '+(r[k]??'未記入')),'差異要因 '+(r.reason||'未分析'),...(r.issues||[]).map(x=>(x.done?'完了':'対応中')+' '+x.issue+' → 根因 '+x.cause+' → '+x.fix+' 期限 '+x.due),
@@ -98,13 +98,14 @@ const Board=(()=>{
   const progress=position(w,s);
   const archive=history.map(k=>{
    const item=week(k),entry=item.weeklyReport;
-   const content=entry?['今週の振り返り',entry.reflection||'未記入','目標に対する現在地',entry.position,entry.comment,'来週の予定',entry.plan||'未記入'].filter(Boolean).join('\n'):item.snapshot||item.approvals?.at(-1)?.report||[item.minutes,item.plan,item.goal].filter(Boolean).join('\n');
+   const content=entry?['今週の振り返り',entry.reflection||'未記入','目標に対する現在地',entry.position,entry.comment,globalThis.HabitEngineUI?.archive(entry),'来週の予定',entry.plan||'未記入'].filter(Boolean).join('\n'):item.snapshot||item.approvals?.at(-1)?.report||[item.minutes,item.plan,item.goal].filter(Boolean).join('\n');
    return '<details><summary>'+k+' の週'+(entry?' · 週報':' · 既存記録')+'</summary><pre>'+esc(content||'週間設定・計画あり')+'</pre><button class="secondary" onclick="Board.open(\''+k+'\')">この週を開く</button></details>';
   }).join('');
   return `<section class="mc-cover report-cover"><div class="report-eyebrow"><small>MANAGEMENT &amp; CO.</small><small>WEEKLY / ${(w==='2026-12-28'||saturdayAway(shift(w,5)))?30:60} MIN</small></div><h2>週報<span>Weekly Review</span></h2><div class="report-meta"><span>${w} 〜 ${shift(w,6)}</span><span>${w==='2026-12-28'?'1/4（月）振替':'土曜'} ${time}–${hh(mins(time)+((w==='2026-12-28'||saturdayAway(shift(w,5)))?30:60))}</span></div></section>
   <form class="card weekly-form" onsubmit="event.preventDefault();Board.submit(this,'weekly')">
   ${week(shift(w,-7)).plan?'<p><small>前週に決めた今週の予定</small><br>'+esc(week(shift(w,-7)).plan)+'</p>':''}
   <h3>今週の結果</h3><pre>${esc(progress)}</pre>
+  ${globalThis.HabitEngineUI?.weekly(w)||""}
   <small class="report-step">01 / REFLECTION</small>
   ${managementField('reflection','今週はどうだったか',saved?.reflection??r.minutes,'memo')}
   <small class="report-step">02 / NEXT STEP</small>
@@ -148,7 +149,7 @@ const Board=(()=>{
   const v=Object.fromEntries(new FormData(f));
   for(const k of ['initial','revised','activeTarget','focusTarget','nextBudget'])if(k in v)v[k]=v[k]===''?null:Number(v[k]);
   if(key==='weekly'){
-   const w=monday(),summary={date:today(),reflection:v.reflection.trim(),comment:v.comment.trim(),plan:v.plan.trim(),position:position(w,stats(w))};
+   const w=monday(),summary={...week(w).weeklyReport,...globalThis.HabitEngineUI?.record(w,v),date:today(),reflection:v.reflection.trim(),comment:v.comment.trim(),plan:v.plan.trim(),position:position(w,stats(w))};
    return update(w,r=>{
     if(r.plan!==summary.plan||v.nextBudget!==r.nextBudget)delete r.approved;
     if('nextBudget' in v)r.nextBudget=v.nextBudget;

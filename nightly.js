@@ -48,6 +48,7 @@ const Nightly=(()=>{
   <small>01　／　10分</small>
   ${managementField('reflection','今日はどうだったか',draft?.reflection??entry?.reflection,'memo')}
   <small>02　／　10分</small><h3>目標に対する現在地</h3><pre>${esc(progress(d))}</pre>
+  ${globalThis.HabitEngineUI?.night(d,n)||""}
   <details><summary>進み具合・未達の理由を一言（任意）</summary>${managementField('reason','気づき・理由',draft?.reason??n.reason,'memo')}</details>
   <small>03　／　10分</small><h3>明日の準備</h3><p>${esc(prompt)}</p>
   ${managementField('next','明日の最初の一歩',draft?.next??n.next,'memo')}
@@ -58,7 +59,7 @@ const Nightly=(()=>{
   ${[['first','朝の最初の行動'],['phone','スマホ使用時間（分）'],['fatigue','疲労度（1〜5）']].map(([key,label])=>managementField(key,label,draft?.[key]??n[key])).join('')}</details>
   <button>日報を保存</button><small id="night-status" role="status">${draft?'下書き保存済み':entry?'保存済み · '+esc(entry.saved):'入力欄を離れると下書きを保存します'}</small></form>
   <details class="card"><summary>過去の日報・日付の切り替え</summary><label>日付<input type="date" value="${d}" onchange="Nightly.open(this.value)"></label>
-  ${history.map(k=>{const x=note(k).dailyReport;return `<details><summary>${k}　日報</summary><pre>${esc(['今日の振り返り',x.reflection||'未記入',x.progress,x.reason,'明日の最初の一歩',x.next||'未記入'].filter(Boolean).join('\n'))}</pre><button class="secondary" onclick="Nightly.open('${k}')">この日を開く</button></details>`}).join('')||'<p>保存した日報がここに並びます。</p>'}</details>
+  ${history.map(k=>{const x=note(k).dailyReport;return `<details><summary>${k}　日報</summary><pre>${esc(['今日の振り返り',x.reflection||'未記入',x.progress,globalThis.HabitEngineUI?.causeLabel(x.barrier),x.reason,'明日の最初の一歩',x.next||'未記入'].filter(Boolean).join('\n'))}</pre><button class="secondary" onclick="Nightly.open('${k}')">この日を開く</button></details>`}).join('')||'<p>保存した日報がここに並びます。</p>'}</details>
   <button class="secondary" onclick="selected='${tm}';go('day')">明日の予定を編集</button>
   <div class="actions"><button class="secondary" onclick="go('today')">今日に戻る</button><button class="secondary" onclick="Board.open('${d}')">この週の週報</button></div></div>`;
  }
