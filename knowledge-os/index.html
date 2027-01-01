@@ -19,6 +19,26 @@
     @media(min-width:751px){.desktop-nav{display:flex;gap:7px;margin-top:24px}.desktop-nav button{border:1px solid #ffffff2b;color:#b8cbda;background:#ffffff10;border-radius:12px;padding:9px 15px;font-size:12px;font-weight:800}.desktop-nav button.active{color:#081f2c;background:#d8f4ed;border-color:#d8f4ed}}
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}}
   </style>
+<style id="ui-refinement-202701">
+/* 2027.01 Reading and input refinement */
+button,a,summary{touch-action:manipulation}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+h1{line-height:1.25;overflow-wrap:anywhere}
+h2{line-height:1.4;letter-spacing:-.02em}
+section{border-radius:14px}
+textarea{font-size:16px;line-height:1.85}
+button{min-height:46px;border-radius:9px}
+output,pre{line-height:1.75}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+:root{--muted:#5e6e80;--shadow:0 4px 16px rgba(16,27,49,.06);--radius:14px}
+.hero-card,.card,.review-card,.summary-card{border-radius:14px}
+.hero-title{line-height:1.35;letter-spacing:-.035em}
+.hero-desc{line-height:1.7}
+.stat-num{font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.progress-track,.progress-fill{border-radius:999px}
+.nav-item,.desktop-nav button{border-radius:8px;min-height:44px}
+</style>
 </head>
 <body>
 <div id="app" class="app"><div class="topbar"><div class="topbar-inner"><div class="brand"><span class="brand-mark">K</span> KNOWLEDGE OS</div><div class="top-copy"><h1>ビジネスを、理解する力へ。</h1><div class="subtitle">日経ニュースを、使える知識に変える個人ライブラリ。</div></div></div></div><main class="main"><p class="muted">データを読み込んでいます…</p></main></div>
