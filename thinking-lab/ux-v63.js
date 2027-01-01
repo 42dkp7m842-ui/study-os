@@ -101,12 +101,12 @@ detail=function(id){
  const back='<div class="row between"><button data-go="'+(detailFrom==='scenes'?'scene':'library')+'">← '+(detailFrom==='scenes'?'場面':'一覧')+'へ</button><button data-toggle="favorites" data-id="'+id+'">'+(S.favorites.includes(id)?'★ 保存済':'☆ 保存')+'</button></div>';
  const examples=(x.business?label('仕事・ビジネス',x.business):'')+(x.life?label('私生活・人間関係',x.life):'')+(x.script?label('会話例',x.script):'');
  const scenario=s?'<div class="reading-example"><b>'+esc(s.title)+'</b>'+numbered(s.steps)+label('発言例',s.phrase)+(s.branches||[]).map(b=>label(b.condition,b.response)).join('')+'<button data-scene="'+s.id+'">この場面の実践カード →</button></div>':'';
- return '<article class="panel reading-article">'+back+'<p class="eyebrow">'+esc(x.rel?.section||x.category)+' · '+esc(names[level(id)])+'</p><h2 class="reading-title">'+esc(x.name)+'</h2>'+para(x.definition,'reading-lead')+
+ return '<article class="panel reading-article">'+back+'<p class="eyebrow">'+esc(x.rel?.section||x.category)+' · '+esc(names[level(id)])+'</p><h2 class="reading-title">'+esc(x.name)+'</h2>'+para(x.definition,'reading-lead')+ '<div class="reading-action"><b>次の実践</b>'+para(e.trigger)+'<button class="primary" data-one-plan="'+id+'">実践計画に登録</button></div>'+
  section('01','どんな場面で使う？',label('使うきっかけ',e.trigger)+(r?label('気づくための兆候',r.trigger):''))+
  section('02','具体的にどう動く？',label('最初の行動',e.action)+numbered(x.steps)+(r&&r.action!==e.action?label('対人関係での実践',r.action):''))+
  section('03','実際の発言・活用例',label('そのまま使える例',e.example)+examples+scenario)+
  section('04','判断基準と注意点',label('成功の基準',e.success)+label('避けたい行動',x.caution)+(r?label('対人関係での注意',r.avoid):'')+label('練習ミッション',x.prompt))+
- section('05','実践に移す','<div class="row"><button class="primary" data-one-plan="'+id+'">実践計画に登録</button><button data-practice="'+id+'">調整して計画</button><button data-toggle="learned" data-id="'+id+'">'+(S.learned.includes(id)?'✓ 理解済（解除）':'理解した')+'</button></div>')+
+ section('05','実践に移す','<div class="row"><button data-practice="'+id+'">調整して計画</button><button data-toggle="learned" data-id="'+id+'">'+(S.learned.includes(id)?'✓ 理解済（解除）':'理解した')+'</button></div>')+
  '<details><summary>さらに深掘り・関連教材・出典</summary>'+lessonExtras(x)+psyRelated([id])+(x.source?para(x.source.type)+sourceLink(x.source):'')+'<p class="subtle">実践例は独自教材です。業務上の規程・守秘義務を優先してください。</p></details></article>';
 };
 psyDetail=function(){

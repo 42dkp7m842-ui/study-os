@@ -249,7 +249,7 @@ function weekView(){
  <div class="columns"><div class="stack">
  <section class="panel summary"><div class="between"><h2>習慣の実行</h2>${current||future?btn('曜日・目標を変更 '+ico('edit'),'edit-plan','text-btn',`data-day="${focusDay}"`):''}</div>
  <p class="minor">${esc(actionName(p))}　·　${dayNames(p.days)}</p>
- <div class="padtop">${scoreLine(s)}</div>${strip(s,true)}
+ <div class="padtop">${scoreLine(s)}</div><p class="week-guide-hint">日付を選んで行動計画を確認</p>${strip(s,true)}
  <p class="note">日付を押すと、その日の予定が開きます。通常・最低限ともに1日分。休養日と利用開始前の未記録日は対象外です。</p>
  ${s.unknown||s.skip?`<p class="minor">未記録 ${s.unknown}日　·　見送り ${s.skip}日</p>`:''}
  ${prior?'<div class="padtop">'+box('先週決めた一歩',prior)+'</div>':''}</section>

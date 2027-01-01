@@ -434,3 +434,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid cur
 
 /* Product experience · 2027-01-01 */
 .focus-hero{border-radius:16px;padding:clamp(22px,4vw,34px)}.focus-hero>small{font-size:13px;font-weight:650;letter-spacing:.02em}.focus-hero .career-next{margin-top:19px;padding-top:15px;border-top:1px solid color-mix(in srgb,currentColor 24%,transparent)}.focus-hero .focus-primary{font-weight:700}.career-overview .bar h2{font-size:20px}.career-position-line{gap:12px}.career-position-line>div{min-width:0}.career-position-line b{font-size:15px;line-height:1.5}
+
+/* Task flow refinement */
+.milestone-manage{margin:12px 0;padding:10px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}.milestone-manage summary{cursor:pointer;font-size:13px;margin-bottom:8px}

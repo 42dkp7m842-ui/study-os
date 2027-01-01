@@ -56,3 +56,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid cur
 /* Product experience · 2027-01-01 */
 .title h1{font-size:clamp(23px,4vw,32px);line-height:1.35}.title h1 span{display:block;margin:5px 0 0;font-size:13px;font-weight:500}
 .today .hero{padding:clamp(22px,4vw,30px);border-radius:18px}.today .hero h2{letter-spacing:-.025em;line-height:1.4}.today .hero .actions{margin-top:18px}.today .hero .actions .btn{min-height:48px}
+
+/* Task flow refinement */
+.week-guide-hint{font-size:13px;font-weight:650;margin:12px 0 6px}

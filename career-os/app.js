@@ -226,7 +226,7 @@ function journeySort(rows){
  return sorted;
 }
 function milestoneDetail(r,compact){
- const info=r.members.map(m=>'<details class="journey-source"><summary>'+esc(m.title)+' · '+esc(m.plan||"日付未設定")+'</summary>'+dl(forms.road.filter(([f])=>f!=="title"&&m[f]!==""&&m[f]!=null).map(([f,l,t])=>[l,display(t,m[f])]))+'<div class="actions">'+button("edit","編集",'data-kind="road" data-id="'+esc(m.id)+'"')+button("child","関連目標へ展開",'data-id="'+esc(m.id)+'"')+button("remove","削除",'data-kind="road" data-id="'+esc(m.id)+'"')+'</div></details>').join("");
+ const info=r.members.map(m=>'<details class="journey-source"><summary>'+esc(m.title)+' · '+esc(m.plan||"日付未設定")+'</summary>'+dl(forms.road.filter(([f])=>f!=="title"&&m[f]!==""&&m[f]!=null).map(([f,l,t])=>[l,display(t,m[f])]))+'<div class="actions">'+button("edit","編集",'data-kind="road" data-id="'+esc(m.id)+'"')+button("child","関連目標へ展開",'data-id="'+esc(m.id)+'"')+'</div><details class="milestone-manage"><summary>記録の管理</summary>'+button("remove","削除",'data-kind="road" data-id="'+esc(m.id)+'"')+'</details></details>').join("");
  return '<details class="journey-detail"><summary>'+(r.members.length>1?'統合元 '+r.members.length+'件・詳細':'詳細・編集')+'</summary>'+(r.conflict?'<p class="alert">元の予定・実績・状態・依存先に差があります。各記録を確認してください。</p>':'')+info+(!compact?button("mergeRoad","別の同じ目標と統合",'data-id="'+esc(r.id)+'"'):"")+'</details>';
 }
 function mergeRoad(id){

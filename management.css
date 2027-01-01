@@ -502,3 +502,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid cur
 :root[data-theme] #app .daily-effort{display:flex;align-items:baseline;gap:10px;margin:10px 0 16px;padding-bottom:13px;border-bottom:1px solid color-mix(in srgb,currentColor 20%,transparent);font-size:13px}
 :root[data-theme] #app .daily-effort strong{font-size:19px;font-variant-numeric:tabular-nums}
 :root[data-theme] #app .next-action .decision-primary{flex:1 1 100%;min-height:50px;font-size:16px;font-weight:700}
+
+/* Task flow refinement */
+#app .exec-week .study-balance{margin:16px 0;padding:0;border:0;background:transparent}#app .week-subjects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;margin:10px 0}#app .week-subject{min-width:0;border:1px solid color-mix(in srgb,currentColor 19%,transparent);border-radius:12px;padding:12px;display:grid;gap:8px}#app .week-subject-head,#app .week-subject-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;align-items:center}#app .week-subject-meta,#app .week-subject-head span{font-size:13px}#app .week-subject progress{width:100%;height:8px;accent-color:#56a68b}
