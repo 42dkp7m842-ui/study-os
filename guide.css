@@ -16,3 +16,21 @@ dialog{color:var(--ink);background:var(--paper);border:1px solid var(--line);bor
 @media(max-width:740px){.frame{--edge:16px}.bar{display:flex;justify-content:space-between;height:67px}.brand{font-size:18px}.monogram{width:35px;height:35px}.bar>.icon-btn{margin-right:-6px}nav{position:fixed;z-index:6;bottom:0;left:0;right:0;min-height:64px;border-top:1px solid var(--line);padding:5px 15px calc(5px + env(safe-area-inset-bottom));background:var(--paper);justify-content:space-evenly}nav a{font-size:11px;min-width:28%;max-width:120px;padding:5px 12px 3px;min-height:52px;gap:2px;flex-direction:column;border-radius:13px}nav a svg{width:21px;height:21px}main.frame{padding-top:20px;padding-bottom:calc(92px + env(safe-area-inset-bottom))}.title{margin-bottom:15px}.title h1{font-size:22px}.title h1 span{margin-left:5px}.switch{padding:3px;border-radius:11px}.switch button{font-size:12px;min-height:36px;padding:7px 11px}.columns{display:flex;flex-direction:column}.columns>.stack{display:contents}.columns>*,.columns>.stack>*{width:100%}.hero{border-radius:18px;padding:20px 19px 13px}.hero h2{margin-top:13px;font-size:23px}.hero .btn{font-size:14px}.hero .actions{margin-top:17px}.hero .under{margin-top:7px;gap:2px 10px}.hero .desc{font-size:13.5px}.hero .under .text-btn{min-height:42px}.week{gap:4px;margin-top:10px}.day{min-height:76px}.today .summary{order:1}.today .habits{order:2}.today .rituals{order:3}.today .footer-card{order:4}.panel{padding:16px 17px;border-radius:16px}.entry{padding:11px 0}.app-list{grid-template-columns:1fr}.app b{font-size:14px}.toast{bottom:calc(82px + env(safe-area-inset-bottom))}.sheet-body{padding:18px 18px calc(23px + env(safe-area-inset-bottom))}.sheet-top{padding-left:18px}dialog{width:100%;max-width:100%;border-radius:21px 21px 0 0;margin:auto 0 0;border-width:1px 0 0}.actions>.btn{padding-inline:10px}}
 @media(max-width:375px){.frame{--edge:12px}.title h1{font-size:20px}.switch button{padding-inline:8px}.hero{padding:17px 15px 11px}.legend{gap:4px 8px}.legend span{font-size:11px;gap:3px}.panel{padding:14px}.hero .btn{padding-inline:7px;font-size:13px}.week{gap:2px}.entry{gap:8px}.entry .time{font-size:11px;min-width:36px}.weekedit{gap:3px}.hero .actions .btn.secondary{flex:.7}.title .row{gap:2px}}
 @media(prefers-color-scheme:dark){:root{--bg:#101815;--paper:#18231e;--ink:#ecf0e9;--muted:#aec0b3;--line:#34463d;--soft:#23332a;--accent:#28684f;--accent2:#233f32;--warm:#42341e;--bronze:#e7c484;--red:#f4ac93}.tag.good,.icon-btn:hover,.text-btn,.switch button[aria-pressed=true],.big-link,.chip[aria-pressed=true],.btn.soft,nav a[aria-current=page],.entry .ico,.app .ico,.bodylink{color:#b2dbbd}.hero{background:linear-gradient(120deg,#1d4535,#17372c);border:1px solid #335743}.monogram{background:#294b38}.dot.done,.check.checked>span{background:#367e61}.day[aria-pressed=true]{border-color:#8fc0a6}.check>span{border-color:#869f91}}
+
+
+/* 2027.01 UI refinement — appearance only; native scrolling and saved state preserved. */
+button,a,summary{touch-action:manipulation}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:700px){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,a,summary{transition:none!important}}
+/* Daily Guide: action/plan hierarchy with a single primary accent */
+.panel{border-radius:14px}
+.hero{border-radius:16px}
+.hero h2{line-height:1.4;letter-spacing:-.025em}
+.hero .desc{line-height:1.75}
+.hero .track,.hero .track i{border-radius:999px}
+.hero .timer{font-variant-numeric:tabular-nums}
+nav a{border-radius:8px}
+.switch button{min-height:44px;border-radius:8px}
+.hero .actions .btn{min-height:48px}
+@media(max-width:480px){.hero h2{overflow-wrap:anywhere}.hero .desc{font-size:14px}}
