@@ -396,3 +396,20 @@ nav a.on{box-shadow:inset 0 2px var(--gold);color:var(--gold)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 @media(max-width:520px){body>header{padding-inline:10px}.brand{font-size:12px;gap:5px}.brand img{width:25px}.study-launch>svg.study-launch-arrow{display:none}.career-header-actions a.study-launch{padding-inline:6px}.study-launch>svg{width:16px}.career-kpis>div+div{padding-left:6px}.panel{padding:13px}.career-collection{padding:10px 12px}}
 @media(max-width:375px){body>header{justify-content:space-between}.career-header-actions{gap:4px}.study-launch>svg{display:none}.career-header-actions #theme{font-size:10px;padding-inline:5px}}
+
+
+/* 2027.01 UI refinement — appearance only; native scrolling and saved state preserved. */
+button,a,summary{touch-action:manipulation}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:700px){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,a,summary{transition:none!important}}
+/* Career OS: executive navy/ivory and readable milestones */
+.career-page-heading h1{line-height:1.28}
+.panel,details.record{border-radius:12px}
+.hero.focus-hero{border-radius:16px}
+.focus-hero h2{line-height:1.4;overflow-wrap:anywhere}
+.focus-hero p{line-height:1.75}
+.career-kpis strong,.focus-hero-meta strong{font-variant-numeric:tabular-nums;letter-spacing:-.025em}
+.focus-hero .focus-primary,.focus-edit :is(button,.btn){min-height:44px;border-radius:8px}
+nav a{border-radius:8px;min-height:48px}
+.milestone-panel progress{border-radius:999px}
