@@ -1,6 +1,6 @@
 // Knowledge OSのキャッシュだけを管理し、同じドメインのStudy OS等を壊さない。
 const PREFIX='knowledge-os-cache-';
-const CACHE=PREFIX+'v3-ui';
+const CACHE=PREFIX+'v4-action';
 const ASSETS=['return-nav.js','./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install', event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));

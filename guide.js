@@ -205,7 +205,7 @@ function todayView(){
  const next=str(study?.dayNotes?.[today]?.next,4000);
  return `<div class="between title"><h1>${d.getMonth()+1}月${d.getDate()}日<span>${dow(today)}曜日</span></h1><div class="switch" role="group" aria-label="今日の過ごし方">${Object.entries(fmtModes).map(([k,v])=>btn(v,k,'',`aria-pressed="${c.mode===k}"`)).join('')}</div></div>
  <div class="columns today"><div class="stack">${hero()}${hint||reason?'<div class="stack">'+hint+(reason?box('つまずき · '+reason[0],reason[1]):'')+'</div>':''}${ritualsCard()}</div>
- <div class="stack">${weekCard()}${habitCard()}<section class="panel footer-card"><div class="between"><h2>明日へのメモ</h2>${btn(ico('edit')+' '+(c.x.note?'編集':'一言残す'),'note','text-btn')}</div><p class="minor pre">${esc(c.x.note||'明日の最初の一歩を決めておくと、ここに残せます。')}</p>${next&&next!==c.x.note?box('日報で決めた一歩',next):''}</section></div></div>`
+ <div class="stack">${habitCard()}${weekCard()}<section class="panel footer-card"><div class="between"><h2>明日へのメモ</h2>${btn(ico('edit')+' '+(c.x.note?'編集':'一言残す'),'note','text-btn')}</div><p class="minor pre">${esc(c.x.note||'明日の最初の一歩を決めておくと、ここに残せます。')}</p>${next&&next!==c.x.note?box('日報で決めた一歩',next):''}</section></div></div>`
 }
 
 
