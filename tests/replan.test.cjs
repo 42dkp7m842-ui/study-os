@@ -141,11 +141,12 @@ test('Daily bookkeeping is tracked by occurrence. No double booking or double co
  r("record(rows().find(r=>r.pickId),'実施済');refresh('2026-12-29T07:20:00')");
  assert.equal(r("Replan.snapshot().list.some(x=>x.id==='studying-boki'&&x.from==='2026-12-28')"),false);
 });
-test('All versioned scripts/styles and the v87.1 manual are in the offline release',()=>{
+test('All versioned scripts/styles and the current manual are in the offline release',()=>{
  const worker=read('sw.js');
- assert.match(html,/id="embedded-user-guide"[\s\S]+2026年12月28日 更新 · v87\.1/);
+ const guideVersion=html.match(/id="embedded-user-guide"[\s\S]*?<b>[^<]*更新 · v(\d+)<\/b>/);
+ assert.ok(guideVersion,'Latest guide version');
  for(const [,url] of html.matchAll(/(?:src|href)="(\.\/[^"]+\.(?:css|js)\?v=[^"]+)"/g))assert.ok(worker.includes("'"+url+"'"),url);
- assert.match(worker,/study-os-v87-1-/);
+ assert.ok(worker.includes('study-os-v'+guideVersion[1]+'-'),'Worker cache and manual version must match');
 });
 
 test('Approved carryover is independent of a later booking. Unapproved imports are never assigned',()=>{

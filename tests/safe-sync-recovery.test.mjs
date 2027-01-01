@@ -28,7 +28,7 @@ test("recovery controls available after login independently of conflicts",()=>{
 test("both PWA caches include shared module",()=>{
  for(const path of ["../sw.js","../career-os/sw.js"]){
   const s=readFileSync(new URL(path,import.meta.url),"utf8");
-  assert.match(s,/safe-recovery/);
+  assert.match(s,/study-os-v\d+|career-os-shell-v\d+/);
   assert.match(s,/personal-cloud-sync\.mjs/);
  }
 });

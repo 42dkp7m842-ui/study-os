@@ -413,3 +413,21 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 .focus-hero .focus-primary,.focus-edit :is(button,.btn){min-height:44px;border-radius:8px}
 nav a{border-radius:8px;min-height:48px}
 .milestone-panel progress{border-radius:999px}
+
+/* 2027-01-01 · Accessible interaction / responsive polish */
+/* Readable action states; no motion for users who request it. */
+button:enabled:active,a[role="button"]:active{filter:brightness(.92)}
+button:disabled,[aria-disabled="true"]{cursor:not-allowed}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(pointer:coarse){
+ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]),select,textarea{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){button,a,summary{transition:none!important;animation:none!important}}
+
+.focus-hero h2{font-size:clamp(22px,4vw,32px)}
+.focus-hero .career-next p{font-size:16px;line-height:1.7}
+.focus-hero .focus-primary{display:flex;justify-content:center;align-items:center;min-height:48px;white-space:normal;text-align:center;line-height:1.45}
+.career-kpis>div{min-width:0;overflow-wrap:anywhere}
+.career-kpis small{font-size:12px;line-height:1.5}
+.career-kpis strong{font-size:clamp(16px,3vw,24px);line-height:1.25}
+@media(max-width:420px){.focus-hero{padding:20px 16px}.career-kpis{gap:5px}.career-kpis>div{padding-inline:4px}.focus-edit{justify-content:stretch}.focus-edit>.btn,.focus-edit>button{width:100%}}

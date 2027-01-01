@@ -38,6 +38,24 @@ output,pre{line-height:1.75}
 .stat-num{font-variant-numeric:tabular-nums;letter-spacing:-.04em}
 .progress-track,.progress-fill{border-radius:999px}
 .nav-item,.desktop-nav button{border-radius:8px;min-height:44px}
+
+/* 2027-01-01 · Accessible interaction / responsive polish */
+/* Readable action states; no motion for users who request it. */
+button:enabled:active,a[role="button"]:active{filter:brightness(.92)}
+button:disabled,[aria-disabled="true"]{cursor:not-allowed}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(pointer:coarse){
+ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]),select,textarea{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){button,a,summary{transition:none!important;animation:none!important}}
+
+.hero-card .hero-title{font-size:clamp(23px,4vw,32px)}
+.hero-card .hero-desc{font-size:15px;max-width:58ch}
+.hero-card .button-row{flex-wrap:wrap}
+.hero-card .button-row button{flex:1 1 145px;min-height:48px;line-height:1.45;white-space:normal}
+.big-check{min-width:48px;min-height:48px}
+.rating-row .btn{min-height:48px;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+@media(max-width:440px){.hero-card .button-row button{flex:1 1 100%}.rating-row{flex-wrap:wrap}.rating-row .btn{flex:1 1 40%;font-size:13px}.hero-card .hero-left,.today-side{min-width:0}}
 </style>
 </head>
 <body>

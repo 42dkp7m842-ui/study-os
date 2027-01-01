@@ -34,3 +34,21 @@ nav a{border-radius:8px}
 .switch button{min-height:44px;border-radius:8px}
 .hero .actions .btn{min-height:48px}
 @media(max-width:480px){.hero h2{overflow-wrap:anywhere}.hero .desc{font-size:14px}}
+
+/* 2027-01-01 · Accessible interaction / responsive polish */
+/* Readable action states; no motion for users who request it. */
+button:enabled:active,a[role="button"]:active{filter:brightness(.92)}
+button:disabled,[aria-disabled="true"]{cursor:not-allowed}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(pointer:coarse){
+ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]),select,textarea{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){button,a,summary{transition:none!important;animation:none!important}}
+
+.hero h2{font-size:clamp(23px,4vw,31px)}
+.hero .desc{font-size:15px}
+.hero .actions{flex-wrap:wrap}
+.hero .actions .btn{flex:1 1 140px;white-space:normal;line-height:1.45}
+.day{font-size:12px}
+@media(max-width:480px){.today .hero .actions .btn{flex:1 1 100%}.title{flex-wrap:wrap;row-gap:12px}.title .switch{flex:1 1 auto}.switch button{flex:1;min-width:0;white-space:normal}}
+@media(min-width:700px) and (max-width:1000px){.columns.today{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}.columns.today>.stack{min-width:0}}

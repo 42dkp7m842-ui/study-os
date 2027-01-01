@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>App UI · 画面幅チェック</title>
+<style>
+:root{color-scheme:light;background:#f2f5f4;color:#172c27;font:16px system-ui,sans-serif}
+body{margin:0;padding:20px}
+h1{font-size:21px;margin:0 0 14px}
+header{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+label{display:grid;gap:5px;font-size:13px;font-weight:650}
+select,button{font:inherit;min-height:44px;border:1px solid #a8b9b2;background:#fff;color:inherit;border-radius:8px;padding:8px 12px}
+button{background:#173e32;color:#fff;font-weight:650}
+#result{min-height:24px;margin:16px 0;font-size:14px;line-height:1.6}
+.stage{overflow:auto;border:1px solid #a8b9b2;background:#dde5e1;border-radius:12px;max-width:100%;min-height:400px;padding:12px}
+iframe{display:block;border:0;background:white;margin:auto;box-shadow:0 4px 18px #142b2333;max-width:none}
+:focus-visible{outline:2px solid #176b52;outline-offset:3px}
+</style></head>
+<body>
+<h1>アプリの画面幅チェック</h1>
+<header><label>確認するアプリ<select id="app"></select></label><label>画面幅<select id="size"><option value="390,844">iPhone · 390 × 844</option><option value="375,812">iPhone · 375 × 812</option><option value="320,568">小型 · 320 × 568</option><option value="820,1024">iPad · 820 × 1024</option><option value="1180,820">iPad 横 · 1180 × 820</option></select></label><button id="measure">画面を検査</button></header>
+<p id="result" role="status" aria-live="polite">選択した端末幅で表示し、ページ全体の横方向のはみ出しを確認します。</p>
+<div class="stage"><iframe id="screen" title="選択したアプリの端末幅プレビュー" width="390" height="844"></iframe></div>
+<script>
+const apps=[['study','Study OS','/study-os/'],['guide','DAILY GUIDE','/study-os/daily-guide.html'],['career','CAREER OS','/study-os/career-os/'],['knowledge','KNOWLEDGE OS','/study-os/knowledge-os/'],['mind','MIND CAPITAL','/study-os/thinking-lab/'],['money','Money Plan Lab','/money-plan-lab/'],['word','USCPA Word Lab','/uscpa-wordlab/'],['fluency','FLUENCY LAB','/uscpa-wordlab/fluency/'],['grammar','GRAMMAR LAB','/uscpa-wordlab/grammar/'],['uscpa','USCPA Knowledge Lab','/uscpa-knowledge-lab/'],['zaim','財表理論暗記','/zaim-theory-lab/'],['bookkeeping','簿記論演習','/bookkeeping-lab/'],['kokucho','国税徴収法','/kokucho-knowledge-lab/'],['recipe','Recipe Lab','/recipe-lab/'],['life','LIFE PORTFOLIO','/life-portfolio/'],['code','THE CODE','/the-code/'],['rhythm','RHYTHM','/the-code/rhythm/']];
+const by=id=>document.getElementById(id),app=by('app'),size=by('size'),frame=by('screen'),result=by('result');
+for(const [key,name] of apps){const el=document.createElement('option');el.value=key;el.textContent=name;app.append(el)}
+const query=new URLSearchParams(location.search);
+if(apps.some(x=>x[0]===query.get('app')))app.value=query.get('app');
+if([...size.options].some(x=>x.value===query.get('size')))size.value=query.get('size');
+function measure(){
+ try{const d=frame.contentDocument,root=d.documentElement,w=root.clientWidth,over=Math.max(0,root.scrollWidth-w);
+ const shown=[...d.querySelectorAll('button:not([disabled]),a[href],summary')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.y>=0&&r.y<frame.clientHeight&&getComputedStyle(e).visibility!=='hidden'});
+ const small=shown.filter(e=>{const r=e.getBoundingClientRect();return r.height<44||r.width<44}).length;
+ result.textContent='表示幅 '+w+'px ／ ページ全体の横はみ出し '+over+'px ／ 画面内のリンク・ボタン '+shown.length+'個（44px未満の候補 '+small+'個、補助リンクを含む）';result.dataset.overflow=String(over);result.dataset.controls=String(shown.length)
+ }catch(e){result.textContent='読み込みを確認してから再検査してください。';delete result.dataset.overflow}
+}
+function setSize(){const [w,h]=size.value.split(',').map(Number);frame.width=w;frame.height=h;requestAnimationFrame(()=>requestAnimationFrame(measure))}
+function open(){const row=apps.find(x=>x[0]===app.value);frame.src=row[2];setSize();result.textContent='読み込み中…'}
+app.addEventListener('change',open);size.addEventListener('change',setSize);by('measure').addEventListener('click',measure);frame.addEventListener('load',()=>requestAnimationFrame(()=>requestAnimationFrame(measure)));open();
+</script></body></html>

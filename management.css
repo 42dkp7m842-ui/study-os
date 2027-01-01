@@ -468,3 +468,28 @@ button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,s
 :root[data-theme] #app .he-kpis{border-radius:10px}
 :root[data-theme] #app :is(.rec-body,.replan) p{line-height:1.65}
 :root[data-theme] nav.tabs button{border-radius:8px}
+
+/* 2027-01-01 · Accessible interaction / responsive polish */
+/* Readable action states; no motion for users who request it. */
+button:enabled:active,a[role="button"]:active{filter:brightness(.92)}
+button:disabled,[aria-disabled="true"]{cursor:not-allowed}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(pointer:coarse){
+ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]),select,textarea{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){button,a,summary{transition:none!important;animation:none!important}}
+
+:root[data-theme] #app .next-action h3{font-size:clamp(20px,4vw,27px);line-height:1.3;opacity:1;margin:6px 0 12px;letter-spacing:-.025em}
+:root[data-theme] #app .next-action .muted{font-size:14px;line-height:1.75;max-width:64ch}
+:root[data-theme] #app .next-action.rest-action{border-left:4px solid currentColor}
+:root[data-theme] #app .rest-recovery>summary{min-height:48px;display:flex;align-items:center;gap:8px;line-height:1.55}
+:root[data-theme] #app .rest-recovery>summary:before{content:"▸";flex:none}
+:root[data-theme] #app .rest-recovery[open]>summary:before{content:"▾"}
+:root[data-theme] #app .exec-metrics>div{min-width:0;overflow-wrap:anywhere}
+:root[data-theme] #app .next-action .actions{flex-wrap:wrap}
+@media(max-width:540px){
+ :root[data-theme] #app .next-action :is(.actions button,.exec-manual-link){min-height:46px}
+ :root[data-theme] #app .next-action .actions button{flex:1 1 125px}
+ :root[data-theme] #app .schedule-heading{flex-wrap:wrap;gap:8px}
+ :root[data-theme] #app .exec-metrics small{font-size:12px}
+}
