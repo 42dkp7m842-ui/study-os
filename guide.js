@@ -3,7 +3,7 @@
 const {KEY,CACHE_KEY,GROUPS,pad,key,date,day,shift,week,days,short,dow,stamp,validDate,validTime,clock,mins,hm,dur,obj,arr,str,linkOK,fmtModes,labels,reasons,blank,defaultPlan,normalize,readRhythm}=DailyGuideModel;
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const icons={
+const icons={search:'M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
  today:'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z',
  week:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M7 14h2m4 0h4M7 17h2',
  apps:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -270,12 +270,37 @@ function weekView(){
 }
 const appURL=url=>new URL(url,'https://42dkp7m842-ui.github.io/study-os/').href;
 const allApps=()=>[...apps,...state.custom.map(c=>[c.name,'追加リンク',c.url])];
+let appQuery='',appGroup=-1;
 function appsView(){
- const glyph=['week','book','notes','edit','book','notes','play','book','habit','bag','money','star','leaf','notes','book','leaf','star'];
+ const groups=[...GROUPS,...(state.custom.length?[['追加したアプリ',allApps().slice(apps.length)]]:[])];
+ if(appGroup>=groups.length)appGroup=-1;
+ const glyph=['week','book','notes','edit','book','notes','play','book','habit','bag','money','star','leaf','notes','book','leaf','star','book'];
  let n=0;
- return `<div class="between title"><h1>アプリ<span>${allApps().length}件</span></h1>${btn(ico('plus')+' 追加','add-app','btn soft')}</div>
- <div class="stack">${[...GROUPS,...(state.custom.length?[['追加したアプリ',allApps().slice(apps.length)]]:[])].map(([name,items],i)=>`<section class="panel"><div class="between"><h2>${name}</h2>${i===GROUPS.length?btn('リンクを整理','manage-apps','text-btn'):''}</div>
+ return `<div class="between title"><h1>アプリを開く</h1>${btn(ico('plus')+' 追加','add-app','btn soft')}</div>
+ <div class="app-finder"><label>${ico('search')}<input type="search" id="app-query" placeholder="名前・目的で検索" aria-label="アプリを検索" value="${esc(appQuery)}"></label>
+ <div class="app-filters" role="group" aria-label="目的で絞り込み">${['すべて',...groups.map(g=>g[0])].map((name,i)=>`<button data-group-index="${i-1}" aria-pressed="${appGroup===i-1}">${name}</button>`).join('')}</div><small role="status" id="app-count"></small></div>
+ <div class="app-directory">${groups.map(([name,items],i)=>`<section data-group="${i}"><div class="between"><h2>${name}</h2>${i===GROUPS.length?btn('リンクを整理','manage-apps','text-btn'):''}</div>
  <div class="app-list">${items.map(([name,desc,url])=>goto(url,`<span class="ico">${ico(glyph[n++]||'apps')}</span><div class="grow"><b>${esc(name)}</b><small>${esc(desc)}</small></div>${ico('arrow')}`,'app')).join('')}</div></section>`).join('')}</div>`
+}
+function filterApps(){
+ const normalize=t=>t.normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+ let count=0;
+ for(const group of document.querySelectorAll('.app-directory section')){
+ let seen=0;
+ for(const el of group.querySelectorAll('a.app')){
+ const show=(appGroup<0||appGroup===Number(group.dataset.group))&&normalize(el.textContent).includes(normalize(appQuery));
+ el.hidden=!show;if(show)seen++;
+ }
+ group.hidden=!seen;count+=seen;
+ }
+ $('app-count').textContent=count?count+'件のアプリ':'該当なし。検索語や分類を変更してください。';
+}
+function bindFinder(){
+ const field=$('app-query');if(!field)return;
+ field.oninput=()=>{appQuery=field.value;filterApps()};
+ const tabs=document.querySelectorAll('[data-group-index]');
+ for(const t of tabs)t.onclick=()=>{appGroup=Number(t.dataset.groupIndex);for(const el of tabs)el.setAttribute('aria-pressed',String(el===t));filterApps()};
+ filterApps();
 }
 const sheet=$('sheet');
 function openSheet(title,body){
@@ -444,7 +469,7 @@ function render(){
  $('nav').innerHTML=Object.entries(tabs).map(([k,title])=>`<a href="#${k}" ${view===k?'aria-current="page"':''}>${ico(k)}${title}</a>`).join('');
  const warning=stale?'別の画面で記録が変わりました。今の内容をJSONに保存してから再読み込みしてください。':readProblem?'記録を読み込めなかったため、上書きを停止しています。設定で書き出しと復元ができます。':!storageOK?'このブラウザに保存できません。閉じる前にJSONを書き出してください。':'';
  const main=$('main'),opened=[...main.querySelectorAll('details[open]')].map(d=>d.querySelector('summary')?.textContent);
- main.innerHTML=(warning?`<div class="callout warn side-title">${warning} ${btn('設定','settings','text-btn')} ${stale?btn('再読み込み','reload','text-btn'):''}</div>`:'')+({today:todayView,week:weekView,apps:appsView})[view]();
+ main.innerHTML=(warning?`<div class="callout warn side-title">${warning} ${btn('設定','settings','text-btn')} ${stale?btn('再読み込み','reload','text-btn'):''}</div>`:'')+({today:todayView,week:weekView,apps:appsView})[view]();if(view==="apps")bindFinder();
  for(const d of main.querySelectorAll('details'))if(opened.includes(d.querySelector('summary')?.textContent))d.open=true
 }
 function showWeek(k){
@@ -586,4 +611,3 @@ if((migrate||savedRaw===null)&&storageOK)persist();
 refresh();
 if(location.protocol==='https:'&&'serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
-

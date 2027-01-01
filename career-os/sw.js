@@ -1,4 +1,4 @@
-const cacheName = "career-os-shell-v18-journey";
+const cacheName = "career-os-shell-v19-studio";
 const assets = [
   "../return-nav.js",
   "../personal-cloud-sync.mjs?v=62",

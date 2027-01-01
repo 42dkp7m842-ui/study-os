@@ -24,7 +24,8 @@ const GROUPS=[
 ]],
 ['生活・体験',[
 ['Recipe Lab','料理・献立','https://42dkp7m842-ui.github.io/recipe-lab/'],
-['LIFE PORTFOLIO','趣味・体験','https://42dkp7m842-ui.github.io/life-portfolio/']
+['LIFE PORTFOLIO','趣味・体験','https://42dkp7m842-ui.github.io/life-portfolio/'],
+['BOOK CURATOR','本・選書・読書の美術館','https://book-curator-gallery.velvetysycamore257.chatgpt.site']
 ]]];
 const pad=n=>String(n).padStart(2,'0'), key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),date=k=>new Date(k+'T12:00:00'),day=k=>date(k).getDay();
 const shift=(k,n)=>{const d=date(k);d.setDate(d.getDate()+n);return key(d)};

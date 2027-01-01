@@ -505,3 +505,28 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid cur
 
 /* Task flow refinement */
 #app .exec-week .study-balance{margin:16px 0;padding:0;border:0;background:transparent}#app .week-subjects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;margin:10px 0}#app .week-subject{min-width:0;border:1px solid color-mix(in srgb,currentColor 19%,transparent);border-radius:12px;padding:12px;display:grid;gap:8px}#app .week-subject-head,#app .week-subject-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;align-items:center}#app .week-subject-meta,#app .week-subject-head span{font-size:13px}#app .week-subject progress{width:100%;height:8px;accent-color:#56a68b}
+
+/* 2027.01 · workspace */
+
+:root[data-theme=light]{--canvas:#f2f5f3;--panel:#fff;--inset:#edf2ef;--text:#1b2926;--sub:#50625c;--edge:#d6e0db;--control:#fff;--control-edge:#92a29c;--accent:#184c3e;--track:#dce6e1;--schedule-bg:#fff;--schedule-stroke:#c7d5cf}
+:root[data-theme] body>header{background:#102920!important;border-bottom:0;padding:calc(11px + env(safe-area-inset-top)) 14px 9px}
+:root[data-theme] header>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px}
+:root[data-theme] .study-header-actions{width:auto;display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+:root[data-theme] header .mc-switch{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;border:0;padding:0}
+:root[data-theme] header .mc-switch :is(a,button){display:flex;align-items:center;justify-content:center;min-height:44px;margin:0;line-height:1.25;padding:6px 2px;font-size:14px;border-radius:9px;border:0;gap:4px}
+:root[data-theme] header .mc-switch button.secondary{background:#ffffff0e;color:#f3f5ee}
+:root[data-theme] body[data-view=today] header .mc-switch button:first-child,:root[data-theme] body[data-view=board] header .mc-switch button:last-child{background:#f0f4e9;color:#14392e}
+:root[data-theme] header .study-header-actions :is(button,a){min-width:44px;min-height:44px;border:1px solid #ffffff35;border-radius:12px;background:transparent}
+@media(max-width:600px){:root[data-theme] body header h1{font-size:clamp(14px,4vw,21px);letter-spacing:0;min-width:0;margin:0}:root[data-theme] body header h1 span{font-size:9px;letter-spacing:.08em}:root[data-theme] body header h1 img{width:36px;height:36px;margin-right:7px}:root[data-theme] body header a.career-launch{width:44px;padding:0;justify-content:center}:root[data-theme] .career-launch :is(.career-launch-copy,.career-launch-arrow){display:none}:root[data-theme] header .career-launch-icon{width:22px;height:22px}}
+:root[data-theme] #app .study-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:0 0 12px;background:none;position:static;width:100%;padding:0;box-shadow:none;border:0}
+:root[data-theme] #app .study-days button{min-width:0;display:grid;justify-items:center;gap:3px;padding:6px 0;border:none;border-radius:14px;line-height:1.25;background:transparent;color:var(--text);font-size:17px;box-shadow:none}
+#app .study-days small{font-size:12px;color:inherit}#app .study-days i{display:block;width:5px;height:5px;border-radius:50%}#app .study-days .logged{background:currentColor}
+:root[data-theme] #app .study-days [aria-current=date]{background:#1d5442;color:white}
+:root[data-theme] #app .next-action{border:0;border-radius:20px;background:linear-gradient(100deg,#0e2924fa 8%,#12362edb 53%,#102c2360),url('./summit.jpg') center 45%/cover;color:#fff;padding:22px}
+:root[data-theme] #app .next-action :is(h3,.daily-effort,.daily-decision-meta small,.daily-effort strong,.daily-effort span,.muted){color:#f5f8f4}
+:root[data-theme] #app .next-action h3{font-size:clamp(24px,5vw,32px);margin:12px 0 4px;text-wrap:pretty}
+:root[data-theme] #app .next-action .daily-decision-meta span{color:#fff;border-color:#fff7;background:#192e2b85}
+:root[data-theme] #app .next-action :is(.decision-primary,.actions button:first-child),:root[data-theme] #app .rest-action>button.secondary{background:#e9ebcb;color:#142e25;border:0;font-weight:700;min-height:48px;border-radius:12px}
+:root[data-theme] #app .rest-action>button.secondary{width:100%}
+:root[data-theme] #app .rest-action .muted{margin:6px 0 16px}
+:root[data-theme] #app .next-action .daily-effort{border:0;margin:6px 0;padding:0}
