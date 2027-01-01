@@ -218,11 +218,23 @@ const Recovery=(()=>{
   const item=r.account||r.materialItem||'';
   saveTimetableStatus({dataset:{date:today(),key:item||lessonStatusKey(today(),r),item,task:r.id,subject:r.subject,title:r.title,start:r.start,end:r.end},value:'未実施'});
  }
+ function quickTimes(index,limit){
+  return '<div class="restart-options" role="group" aria-label="組み直す時間の目安">'+[5,10,15,25].map(n=>`<button type="button" data-minutes="${n}" aria-pressed="${index===2&&n===limit||index===1&&n===25}"><b>${n}</b>分</button>`).join('')+'</div>';
+ }
  function home(){
   const {list}=Replan.snapshot(),todo=list.filter(eligible),n=todo.reduce((s,x)=>s+x.requested,0);
-  return `<section class="restore-bar"><button class="secondary" onclick="Recovery.open()"><span>今日の予定を立て直す<small>${esc(mode(today()))}</small></span><span aria-hidden="true">›</span></button>
-   <button class="secondary" onclick="Recovery.manage()"><span>未完了 ${todo.length}件<small>${n?fmt(n)+' · 未割当':'追加分なし'}</small></span><span aria-hidden="true">›</span></button></section>`;
+  const selectable=!off(today())&&!state.timer;
+  return `<section class="restart-panel">
+    <div class="restart-heading"><h3>今日の予定を立て直す</h3><button class="secondary" onclick="Recovery.manage()">未完了 ${todo.length}件 ›</button></div>
+    ${selectable?`<p>今から学習に使える時間は？</p><div class="restart-options">${[5,10,15,25].map(t=>`<button aria-label="${t}分の案を見る" type="button" onclick="Recovery.shortPlan(${t})"><b>${t}</b>分</button>`).join('')}</div><small>時間を選ぶと変更案が開きます。適用するまで予定は変わりません。</small>`:`<p>${state.timer?'計測を終えると時間を選べます。':'休養日は予定を増やさず、未完了の内容を確認できます。'}</p>`}
+    <button type="button" class="secondary restart-more" onclick="Recovery.open()"><span>${n?'未割当 '+fmt(n)+'　·　':''}調整方法をすべて見る</span><span aria-hidden="true">→</span></button>
+   </section>`;
  }
+ function shortPlan(n){
+   if(![5,10,15,25].includes(n))return;
+   open(n===25?1:2,n===25?5:n);
+ }
+
  function sheet(title){
   const el=document.createElement('dialog');
   el.className='agenda-dialog exec-sheet replan recovery-sheet';el.setAttribute('aria-labelledby','rec-title');
@@ -237,19 +249,25 @@ const Recovery=(()=>{
   return {el,root,close,fresh,warn,finish};
  }
  const lines=rows=>rows.map(r=>`<div><span>${esc(r.date.slice(5).replace('-','/'))}　${esc(r.start)}–${esc(r.end)}</span><b>${esc(r.title||r.name)}</b></div>`).join('');
- function open(index=3){
+ function open(index=3,initialLimit=5){
   if(selected!==today()||tab!=='today')go('today');
   const ui=sheet('今日の予定を立て直す'),root=ui.root;
-  let limit=5;
+  let limit=initialLimit;
   function paint(){
    const p=propose(index,limit);
-   root.innerHTML=`<div class="study-grid compact">${[['当初の予定',p.baseline],['実績',p.amount],['当初目標の残り',Math.max(0,p.baseline-p.amount)],['変更後の残り',p.planned||0]].map(([k,n])=>'<div><small>'+k+'</small><b>'+n+'分</b></div>').join('')}</div>
+   root.innerHTML=`<div class="restart-preview"><strong>変更案</strong><span>まだ適用されていません</span></div>
+   ${p.error?'':quickTimes(index,limit)}
+   <div class="study-grid compact">${[['当初の予定',p.baseline],['実績',p.amount],['当初目標の残り',Math.max(0,p.baseline-p.amount)],['変更後の残り',p.planned||0]].map(([k,n])=>'<div><small>'+k+'</small><b>'+n+'分</b></div>').join('')}</div>
    <label>今日の稼働モード<select id="rec-mode">${labels.map((k,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+k+'</option>').join('')}</select></label>
    ${index===2?'<label>最低限の時間<select id="rec-limit">'+[5,10,15].map(n=>'<option '+(n===limit?'selected':'')+' value="'+n+'">'+n+'分</option>').join('')+'</select></label>':''}
    ${p.error?'<p>'+esc(p.error)+'</p>':`<p class="replan-preview">学習可能時間は最大 ${p.room}分<br>組み直す時間 ${total(p.placed)}分　／　繰り越し目安 ${p.carry}分</p>
    <div class="rec-lines">${lines(p.placed)||'<p>新しく入る学習枠はありません。</p>'}</div>${p.planned>total(p.placed)?'<p class="fine">固定の学習予定 '+(p.planned-total(p.placed))+'分はそのままです。</p>':''}<small>実績、手で割り当てた予定、承認済み教材、生活予定と休憩は維持します。繰越分は当初目標との差です。簿記論・財表は未完了一覧から選べます。</small>
-   <button class="rec-apply">${labels[index]}を適用</button>`}
+   <button class="rec-apply">${[1,2].includes(index)?'この変更案を適用':labels[index]+'を適用'}</button>`}
    <div class="rec-links"><button class="secondary" data-list>未完了から選ぶ</button><button class="secondary" data-edit>時間を指定して振替</button></div>`;
+   for(const btn of root.querySelectorAll('[data-minutes]'))btn.onclick=()=>{
+    const n=Number(btn.dataset.minutes);index=n===25?1:2;limit=n===25?5:n;
+    paint();root.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+   };
    root.querySelector('#rec-mode').onchange=e=>{index=+e.target.value;paint()};
    const n=root.querySelector('#rec-limit');if(n)n.onchange=e=>{limit=+e.target.value;paint()};
    root.querySelector('[data-list]').onclick=()=>{ui.close();manage()};
@@ -439,5 +457,5 @@ const Recovery=(()=>{
   }
   draw()
  }
- return {open,manage,home,mode,flag,filterQueues,reservations,reserveAhead,bookingStatus,upcoming,apply,propose,retainMode,limited,start,skip,setFlag,batch,commitBatch};
+ return {open,shortPlan,manage,home,mode,flag,filterQueues,reservations,reserveAhead,bookingStatus,upcoming,apply,propose,retainMode,limited,start,skip,setFlag,batch,commitBatch};
 })();

@@ -530,3 +530,18 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid cur
 :root[data-theme] #app .rest-action>button.secondary{width:100%}
 :root[data-theme] #app .rest-action .muted{margin:6px 0 16px}
 :root[data-theme] #app .next-action .daily-effort{border:0;margin:6px 0;padding:0}
+
+/* 再開の提案 */
+:root[data-theme] .restart-panel{background:var(--card,var(--surface,transparent));color:inherit;padding:16px 18px;border-radius:18px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);margin:0 0 14px}
+.restart-heading,.restart-preview{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.restart-panel .restart-heading h3{font-size:17px;line-height:1.4;margin:0}
+:root[data-theme] .restart-panel .restart-heading button.secondary,:root[data-theme] .restart-panel .restart-more.secondary{min-height:44px;background:transparent;color:inherit;font-size:14px;border:0;padding:4px 0;box-shadow:none;margin:0}
+.restart-panel p{margin:4px 0 10px;font-size:15px}
+.restart-panel small{font-size:13px;line-height:1.6;display:block}
+.restart-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}
+:root[data-theme] body .restart-options button{display:flex;gap:3px;align-items:baseline;justify-content:center;min-width:0;min-height:50px;margin:0;border:1px solid color-mix(in srgb,currentColor 14%,transparent);color:inherit;background:color-mix(in srgb,currentColor 5%,transparent);font-size:13px;padding:10px 2px;border-radius:11px;box-shadow:none}
+.restart-options button b{font-size:19px;line-height:1.4;font-variant-numeric:tabular-nums}
+:root[data-theme] body .restart-options button:is([aria-pressed=true],:hover){background:#1a5040;color:#f8f5e8}
+:root[data-theme] .restart-panel .restart-more.secondary{width:100%;display:flex;align-items:center;justify-content:space-between;border-top:1px solid color-mix(in srgb,currentColor 15%,transparent);border-radius:0;margin:11px 0 -9px}
+.restart-preview{background:#193e35;color:#fffaf0;border-radius:12px;padding:12px 16px;margin:14px 0;font-size:14px}
+@media(prefers-reduced-motion:no-preference){.recovery-sheet[open],.exec-first .next-action{animation:reset-enter .22s ease-out}@keyframes reset-enter{from{transform:translateY(6px);opacity:.6}}}

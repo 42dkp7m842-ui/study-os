@@ -67,3 +67,15 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid cur
 /* 2027.01 · workspace */
 @media(max-width:520px){.app-filters{display:grid;grid-template-columns:.85fr repeat(3,1.15fr);gap:4px}.app-filters button{font-size:13px;padding:6px 1px;line-height:1.45;min-width:0}.app-finder input:focus{outline:0}}@media(max-width:369px){.app-filters{grid-template-columns:1fr 1fr;gap:6px}}
 @media(max-width:520px){.app-filters button:nth-child(5){grid-column:1/-1}}
+
+.guide-restart{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:0 18px;overflow:hidden}
+.guide-restart summary,.restart-all{display:flex;align-items:center;gap:12px;min-height:48px;font-size:16px;font-weight:650;cursor:pointer}
+.guide-restart summary{padding:13px 0;list-style:none}.guide-restart summary::-webkit-details-marker{display:none}
+.guide-restart summary:after{content:"+";margin-left:auto;font:22px system-ui}.guide-restart[open] summary:after{content:"−"}
+.guide-restart summary small{display:block;font-size:13px;color:var(--muted);font-weight:450}
+.guide-restart p{color:var(--muted);font-size:14px}
+.guide-restart>div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 4px}
+.guide-restart .restart-link{display:grid;place-items:center;background:var(--accent2);color:var(--accent);min-height:48px;border-radius:10px;font-size:16px;font-weight:650}
+.guide-restart .restart-all{justify-content:space-between;font-size:15px;border-top:1px solid var(--line);margin-top:12px}
+.guide-restart svg{width:20px;height:20px;color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){.guide-restart[open]>div,.app-directory,.columns.today{animation:guide-show .24s ease-out}@keyframes guide-show{from{transform:translateY(5px);opacity:.5}}}

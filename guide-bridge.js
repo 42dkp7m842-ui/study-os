@@ -223,5 +223,10 @@
  else if(route==='night')Nightly.open(date);
  else if(route==='board')Board.open(date);
  else if(route==='sync')go('settings');
+ else if(route==='restart'){
+  const choice=params.get('minutes');
+  if(choice==='list')Recovery.manage();
+  else if(['5','10','15','25'].includes(choice))Recovery.shortPlan(Number(choice));
+ }
  refresh();scheduleCapture()
 })();

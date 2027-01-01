@@ -199,12 +199,18 @@ function habitCard(){
  const visible=context(today).off?[]:pending.slice(0,3),more=[...pending.slice(visible.length),...others];
  return `<section class="panel habits">${title}<p class="minor">${rows.length?'休養を除く '+done+' / '+list.length+'件　·　記録はRHYTHMで':'今日の対象はありません。'}</p>${visible.map(line).join('')}${more.length?'<details class="padtop"><summary>ほかの習慣 '+more.length+'件</summary>'+more.map(line).join('')+'</details>':''}</section>`
 }
+function restartGuide(c){
+ if(c.p.kind!=='study')return '';
+ return `<details class="guide-restart"><summary>${ico('renew')}<span>${c.off?'未完了の予定を確認':'予定が崩れたとき'}<small>Study OS で予定を調整</small></span></summary>
+ ${c.off?'<p>休養の設定を保ったまま、残っている予定を確認できます。</p>':`<p>今から使える時間を選ぶと、変更案が開きます。内容を見てから適用できます。</p><div>${[5,10,15,25].map(n=>goto('./?guide=restart&minutes='+n,n+'分','restart-link')).join('')}</div>`}
+ ${goto('./?guide=restart&minutes=list','未完了から選ぶ '+ico('arrow'),'restart-all')}</details>`
+}
 function todayView(){
  const d=date(today),c=context(today),hint=returnHint(c)+reminder();
  const reason=c.x.reason?reasons[c.x.reason]:null;
  const next=str(study?.dayNotes?.[today]?.next,4000);
  return `<div class="between title"><h1>今日の行動ガイド<span>${d.getMonth()+1}月${d.getDate()}日 · ${dow(today)}曜日</span></h1><div class="switch" role="group" aria-label="今日の過ごし方">${Object.entries(fmtModes).map(([k,v])=>btn(v,k,'',`aria-pressed="${c.mode===k}"`)).join('')}</div></div>
- <div class="columns today"><div class="stack">${hero()}${hint||reason?'<div class="stack">'+hint+(reason?box('つまずき · '+reason[0],reason[1]):'')+'</div>':''}${ritualsCard()}</div>
+ <div class="columns today"><div class="stack">${hero()}${restartGuide(c)}${hint||reason?'<div class="stack">'+hint+(reason?box('つまずき · '+reason[0],reason[1]):'')+'</div>':''}${ritualsCard()}</div>
  <div class="stack">${habitCard()}${weekCard()}<section class="panel footer-card"><div class="between"><h2>明日へのメモ</h2>${btn(ico('edit')+' '+(c.x.note?'編集':'一言残す'),'note','text-btn')}</div><p class="minor pre">${esc(c.x.note||'明日の最初の一歩を決めておくと、ここに残せます。')}</p>${next&&next!==c.x.note?box('日報で決めた一歩',next):''}</section></div></div>`
 }
 

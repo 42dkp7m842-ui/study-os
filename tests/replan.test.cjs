@@ -319,3 +319,16 @@ test('Starting late keeps the unstudied amount separate from the minutes availab
  assert.equal(r('state.timer.target'),4);
  assert.equal(r('state.logs.length'),0);
 });
+
+test('Short plans respect the selected budget without saving the preview',()=>{
+ const r=boot('2027-01-05T05:30:00');
+ const before=r('JSON.stringify(state)');
+ for(const n of [5,10,15,25]){
+   const preview=r('Recovery.propose('+(n===25?1:2)+','+n+')');
+   assert.equal(preview.error,undefined);
+   assert.ok(preview.placed.reduce((sum,row)=>sum+r('mins("'+row.end+'")-mins("'+row.start+'")'),0)<=n);
+ }
+ assert.equal(r('JSON.stringify(state)'),before);
+ assert.match(r("state.timer={};Recovery.propose(2,5).error"),/計測/);
+ assert.match(r("state.timer=null;refresh('2027-01-01T09:00:00');Recovery.propose(2,5).error"),/休養/);
+});
