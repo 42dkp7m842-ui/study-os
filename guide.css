@@ -95,3 +95,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid cur
 .session-go:hover{text-decoration:underline;text-underline-offset:4px}
 .session-plain h2{margin-bottom:4px}.session-plain p{margin-bottom:14px}
 @media(max-width:380px){.session-next{padding:15px 16px 7px}}
+
+/* Preserve the visual mark while leaving a full touch area around it. */
+.brand,nav a,.switch button,.text-btn,.text-btn.compact,.hero .text-btn,.hero .under .text-btn,.chip{min-height:44px;min-width:44px}
