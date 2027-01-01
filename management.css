@@ -449,3 +449,22 @@ body:not([data-view=board]):not([data-view=night]) #embedded-user-guide{order:2}
 .rec-body :is(.rec-amount,.rec-book,.rec-lines,.rec-check){overflow-wrap:anywhere}
 .rec-manage .rec-check{scroll-margin-block:66px 162px}
 @media(max-height:510px){.rec-dock{position:static}}
+
+
+/* 2027.01 UI refinement — appearance only; native scrolling and saved state preserved. */
+button,a,summary{touch-action:manipulation}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:700px){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea{font-size:16px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,a,summary{transition:none!important}}
+/* Management & Co.: executive hierarchy, retain both user themes */
+:root[data-theme] #app .card{border-radius:14px}
+:root[data-theme] #app .exec-metrics{border-radius:12px}
+:root[data-theme] #app .exec-metrics strong,.daily-ops-number,.metric strong{font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+:root[data-theme] #app .next-action{border-radius:14px}
+:root[data-theme] #app .daily-ops-nav li button{min-height:48px}
+:root[data-theme] #app .exec-segments button,:root[data-theme] #app .exec-week-segment button{min-height:44px;border-radius:8px}
+:root[data-theme] #app .material-subjects button{border-radius:9px}
+:root[data-theme] #app .he-home{border-radius:14px}
+:root[data-theme] #app .he-kpis{border-radius:10px}
+:root[data-theme] #app :is(.rec-body,.replan) p{line-height:1.65}
+:root[data-theme] nav.tabs button{border-radius:8px}
