@@ -167,13 +167,25 @@ function summarize(w){
  return {list,total,complete,mini,minutes,obstacle,reasonsCount,unknown:past.filter(c=>c.status==='blank').length,skip:past.filter(c=>c.result==='skip').length}
 }
 
+function nextStudy(slotsFor,at){
+ // Study OS is authoritative for the times. Never infer a time from a habit target.
+ for(let i=0;i<=14;i++){
+  const k=shift(env.today,i),c=context(k);
+  if(c.p.kind!=='study'||c.off||c.result==='skip')continue;
+  const slots=arr(slotsFor(k)).filter(t=>!t?.done&&validTime(t?.start)&&validTime(t?.end)&&t.start<t.end&&(i>0||t.end>at)).sort((a,b)=>a.start.localeCompare(b.start));
+  if(!slots.length)continue;
+  const first=slots[0],live=i===0&&first.start<=at;
+  return {k,slots,live,minutes:mins(first.end)-mins(live?at:first.start)};
+ }
+ return null
+}
 function actionName(p,low=false,h=linkedHabit(p)){
  if(p.kind==='study')return '学習を'+(low?p.low:p.target)+'分進める';
  if(p.kind==='rhythm'&&h){const amount=low?h.minimumTarget:h.normalTarget;return str(h.title)+(amount?'　'+amount+str(h.unit,12):'')}
  return low?p.mini:p.title
 }
 
- return {entry,plan,doc,studyTotal,weeklyBook,boardDay,boardRef,linkedHabit,habitsFor,studyType,context,summarize,actionName,isHoliday,winter};
+ return {nextStudy,entry,plan,doc,studyTotal,weeklyBook,boardDay,boardRef,linkedHabit,habitsFor,studyType,context,summarize,actionName,isHoliday,winter};
 }
 
 // Study OS transports the guide in its existing private snapshot. Device links and

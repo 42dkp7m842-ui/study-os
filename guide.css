@@ -79,3 +79,19 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid cur
 .guide-restart .restart-all{justify-content:space-between;font-size:15px;border-top:1px solid var(--line);margin-top:12px}
 .guide-restart svg{width:20px;height:20px;color:var(--accent)}
 @media(prefers-reduced-motion:no-preference){.guide-restart[open]>div,.app-directory,.columns.today{animation:guide-show .24s ease-out}@keyframes guide-show{from{transform:translateY(5px);opacity:.5}}}
+
+/* One next scheduled block, with the rest of that day available on demand. */
+.session-next{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:18px 20px 10px;min-width:0;overflow-wrap:anywhere}
+.session-next small,.session-next strong{font-size:14px;font-weight:600;color:var(--accent)}
+.session-next .session-when{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:10px}
+.session-when time{font:560 clamp(27px,5vw,36px)/1.36 system-ui;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.session-when span,.session-next p,.session-next summary{font-size:14px;color:var(--muted)}
+.session-next h2{font-size:18px;line-height:1.54;margin:6px 0 12px}
+.session-next summary{min-height:44px;cursor:pointer;padding:10px 0}
+.session-row{display:flex;gap:10px;align-items:baseline;font-size:14px;padding:8px 0}
+.session-row time{color:var(--muted);flex:none;font-variant-numeric:tabular-nums}
+.session-go{display:flex;min-height:50px;align-items:center;justify-content:space-between;gap:12px;color:var(--accent);font-size:15px;font-weight:650;border-top:1px solid var(--line);margin-top:6px}
+.session-go svg{width:20px;height:20px;flex:none}
+.session-go:hover{text-decoration:underline;text-underline-offset:4px}
+.session-plain h2{margin-bottom:4px}.session-plain p{margin-bottom:14px}
+@media(max-width:380px){.session-next{padding:15px 16px 7px}}

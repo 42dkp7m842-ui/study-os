@@ -66,3 +66,20 @@ test('Both apps load the same model and cache their versioned guide scripts',()=
    assert.ok(source('sw.js').includes("'"+url+"'"),url);
  }
 });
+
+test('Next session honors rest, skips, completion and the current time',()=>{
+ const day='2027-01-05',g={...M.blank(),since:day};
+ const meet=(start,end,done=false)=>({start,end,done});
+ const source=[meet('19:00','19:30'),meet('09:00','10:00',true),meet('10:00','10:25'),meet('08:00','08:30'),meet('12:00','11:59')];
+ const model=M.create({state:g,today:day,study:{logs:[]}});
+ const now=model.nextStudy(k=>k===day?source:[],'10:10');
+ assert.equal(now.minutes,15);assert.equal(now.slots.length,2);assert.equal(now.live,true);
+ assert.equal(source[0].start,'19:00');
+ assert.equal(model.nextStudy(k=>k===day?source:[],'10:25').slots[0].start,'19:00');
+ g.days[day]={mode:'rest',marks:{}};
+ g.days[M.shift(day,1)]={result:'skip',marks:{}};
+ const later=model.nextStudy(()=>source,'10:10');
+ assert.equal(later.k,M.shift(day,2));assert.equal(later.live,false);assert.equal(later.minutes,30);
+ assert.equal(model.nextStudy(()=>[],'10:10'),null);
+ assert.equal(model.nextStudy(k=>k===M.shift(day,15)?source:[],'10:10'),null);
+});

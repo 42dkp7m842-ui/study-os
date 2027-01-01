@@ -48,7 +48,7 @@ function change(fn,msg=''){
 }
 const editDay=(k=today)=>state.days[k]??={marks:{},note:''};
 const update=(fn,msg)=>change(()=>fn(editDay()),msg);
-const {entry,plan,doc,studyTotal,weeklyBook,boardDay,boardRef,linkedHabit,habitsFor,studyType,context,summarize,actionName,isHoliday,winter}=DailyGuideModel.create({
+const {nextStudy,entry,plan,doc,studyTotal,weeklyBook,boardDay,boardRef,linkedHabit,habitsFor,studyType,context,summarize,actionName,isHoliday,winter}=DailyGuideModel.create({
  get state(){return state},get today(){return today},get study(){return study},get rhythm(){return rhythm}
 });
 
@@ -199,6 +199,23 @@ function habitCard(){
  const visible=context(today).off?[]:pending.slice(0,3),more=[...pending.slice(visible.length),...others];
  return `<section class="panel habits">${title}<p class="minor">${rows.length?'休養を除く '+done+' / '+list.length+'件　·　記録はRHYTHMで':'今日の対象はありません。'}</p>${visible.map(line).join('')}${more.length?'<details class="padtop"><summary>ほかの習慣 '+more.length+'件</summary>'+more.map(line).join('')+'</details>':''}</section>`
 }
+function upcomingSession(c){
+ if(c.p.kind!=='study'||study?.timer)return '';
+ const upcoming=nextStudy(slotsFor,clock());
+ if(!upcoming){
+  const date=Array.from({length:14},(_,i)=>shift(today,i+1)).find(k=>!context(k).off&&plan(k).kind==='study');
+  if(!date)return '';
+  return `<section class="session-next session-plain"><small>次の学習日　${stamp(date)}</small><h2>${esc(actionName(plan(date)))}</h2><p>時間割を開くと、学習枠を確認できます。</p>${goto('./?guide=day&date='+date,'Study OS で時間割を開く '+ico('arrow'),'session-go')}</section>`;
+ }
+ const {k,slots,live,minutes}=upcoming,t=slots[0];
+ const line=row=>`<div class="session-row"><time>${esc(row.start)}–${esc(row.end)}</time><span>${esc(row.title||row.subject||'学習')}</span></div>`;
+ return `<section class="session-next" aria-label="学習の再開">
+ <div class="between"><small>${live?'進行中の学習枠':'次の学習枠'}</small><strong>${k===today?'今日':stamp(k)}</strong></div>
+ <div class="session-when"><time>${esc(t.start)}–${esc(t.end)}</time><span>${live?'残り約':''}${minutes}分</span></div>
+ <h2>${esc(t.title||t.subject||'学習')}</h2>
+ ${slots.length>1?`<details><summary>この日の続き　${slots.length-1}件</summary>${slots.slice(1).map(line).join('')}</details>`:''}
+ ${goto('./?guide=day&date='+k,'この日の時間割を開く '+ico('arrow'),'session-go')}</section>`
+}
 function restartGuide(c){
  if(c.p.kind!=='study')return '';
  return `<details class="guide-restart"><summary>${ico('renew')}<span>${c.off?'未完了の予定を確認':'予定が崩れたとき'}<small>Study OS で予定を調整</small></span></summary>
@@ -210,7 +227,7 @@ function todayView(){
  const reason=c.x.reason?reasons[c.x.reason]:null;
  const next=str(study?.dayNotes?.[today]?.next,4000);
  return `<div class="between title"><h1>今日の行動ガイド<span>${d.getMonth()+1}月${d.getDate()}日 · ${dow(today)}曜日</span></h1><div class="switch" role="group" aria-label="今日の過ごし方">${Object.entries(fmtModes).map(([k,v])=>btn(v,k,'',`aria-pressed="${c.mode===k}"`)).join('')}</div></div>
- <div class="columns today"><div class="stack">${hero()}${restartGuide(c)}${hint||reason?'<div class="stack">'+hint+(reason?box('つまずき · '+reason[0],reason[1]):'')+'</div>':''}${ritualsCard()}</div>
+ <div class="columns today"><div class="stack">${hero()}${upcomingSession(c)}${restartGuide(c)}${hint||reason?'<div class="stack">'+hint+(reason?box('つまずき · '+reason[0],reason[1]):'')+'</div>':''}${ritualsCard()}</div>
  <div class="stack">${habitCard()}${weekCard()}<section class="panel footer-card"><div class="between"><h2>明日へのメモ</h2>${btn(ico('edit')+' '+(c.x.note?'編集':'一言残す'),'note','text-btn')}</div><p class="minor pre">${esc(c.x.note||'明日の最初の一歩を決めておくと、ここに残せます。')}</p>${next&&next!==c.x.note?box('日報で決めた一歩',next):''}</section></div></div>`
 }
 
@@ -239,7 +256,7 @@ function detailDay(k){
  ${x.reason?'<p class="minor padtop">つまずき　'+esc(reasons[x.reason][0])+'</p>':''}
  ${x.note?'<div class="padtop">'+box('翌日へのメモ',x.note)+'</div>':''}
  ${k>=today?'<div class="actions padtop">'+(k===today?goto('#today','今日に戻る','btn soft'):btn('この日だけ調整','adjust','btn soft',`data-day="${k}"`))+'</div>':''}
- <div class="divider"></div><div class="between"><h3>Study OS の学習枠</h3>${goto(targets.week+'&date='+k,'予定を開く '+ico('arrow'),'text-btn')}</div>
+ <div class="divider"></div><div class="between"><h3>Study OS の学習枠</h3>${goto('./?guide=day&date='+k,'この日を開く '+ico('arrow'),'text-btn')}</div>
  ${slots.length?slots.slice(0,3).map(line).join('')+(slots.length>3?'<details><summary>残り '+(slots.length-3)+'件</summary>'+slots.slice(3).map(line).join('')+'</details>':''):'<p class="minor">参照できる学習枠はありません。週間アプリでこの日の予定を開いてください。</p>'}</section>`
 }
 function weekView(){
@@ -418,7 +435,9 @@ function review(){
 const tipFor=k=>reasons[k]?.[1]||'一番うまくいった時間帯に、同じ行動を繰り返す。';
 function advice(k){$('advice').innerHTML=box('提案',tipFor(k))+btn('この提案を使う','use-tip','btn soft')}
 function noteForm(){
- openSheet('明日へのメモ',`<form id="note-form" class="stack"><label>明日、何をしたら何を始める？<textarea rows="4" maxlength="4000" name="note" placeholder="例　朝食後にFARの前回間違えた1問を解く。">${esc(entry(today).note)}</textarea></label><p class="minor">明日の「今日」に表示します。空欄で保存するとメモを消せます。</p>${submit('メモを保存')}</form>`)
+ const k=shift(today,1),tomorrow=context(k),slot=tomorrow.p.kind==='study'&&!tomorrow.off?slotsFor(k).find(t=>!t.done):null;
+ const suggestion=slot?slot.start+'に「'+(slot.title||slot.subject||'学習')+'」から始める。':'';
+ openSheet('明日へのメモ',`<form id="note-form" class="stack"><label>明日、何をしたら何を始める？<textarea rows="4" maxlength="4000" name="note" placeholder="例　朝食後にFARの前回間違えた1問を解く。">${esc(entry(today).note)}</textarea></label>${suggestion?btn('明日の最初の予定を追記','insert-session','btn soft','data-suggestion="'+esc(suggestion)+'"'):''}<p class="minor">明日の「今日」に表示します。空欄で保存するとメモを消せます。</p>${submit('メモを保存')}</form>`)
 }
 function settings(){
  let pref={};
@@ -558,6 +577,13 @@ document.addEventListener('click',e=>{
   case 'rescue':rescue();break;
   case 'reason':suggest(reason);break;
   case 'recover':recordRecovery(b.dataset.mode,$('rescue-form').dataset.reason);break;
+  case 'insert-session':{
+   const area=$('note-form').elements.namedItem('note'),text=$('note-form').querySelector('[data-suggestion]').dataset.suggestion;
+   const value=area.value+(area.value?'\n':'')+text;
+   if(value.length>area.maxLength)return error('文字数を減らしてから予定を追記してください。');
+   if(!area.value.includes(text))area.value=value;
+   area.focus();break;
+  }
   case 'note':noteForm();break;
   case 'review':review();break;
   case 'use-tip':{const f=$('review-form');f.elements.step.value=tipFor(f.elements.reason.value);f.elements.step.focus();break}

@@ -219,7 +219,8 @@
  window.addEventListener('pagehide',()=>{clearTimeout(scheduled);capture()});
  window.addEventListener('pageshow',()=>{refresh();scheduleCapture()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh();scheduleCapture()}});
- if(route==='week'){selected=date;go('week')}
+ if(route==='day'&&bounded(params.get('date'))){selected=date;go('day')}
+ else if(route==='week'){selected=date;go('week')}
  else if(route==='night')Nightly.open(date);
  else if(route==='board')Board.open(date);
  else if(route==='sync')go('settings');
