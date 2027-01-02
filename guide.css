@@ -98,3 +98,29 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid cur
 
 /* Preserve the visual mark while leaving a full touch area around it. */
 .brand,nav a,.switch button,.text-btn,.text-btn.compact,.hero .text-btn,.hero .under .text-btn,.chip{min-height:44px;min-width:44px}
+
+
+#main .title{margin:4px 0 18px}
+#main .title h1{font-size:clamp(22px,4.6vw,32px);letter-spacing:.015em}
+#main .today .hero{border-radius:20px;padding:clamp(18px,4vw,30px)}
+#main .today .hero h2{font-size:clamp(23px,4.7vw,32px);line-height:1.45;text-wrap:balance}
+#main .today .panel{box-shadow:none}
+#main .app-finder label{box-shadow:0 5px 18px #182d2307}
+#main .app-directory .app-row{display:flex;align-items:center;background:var(--paper);border:1px solid var(--line);border-radius:15px;padding-right:6px;min-width:0}
+#main .app-row a.app{flex:1;border:0;background:none;gap:12px;padding:12px;overflow-wrap:anywhere}
+#main .app-row:focus-within,#main .app-row:hover{border-color:var(--accent)}
+#main .app-row .ico{background:#194636;color:#e8f2d9;width:42px;height:42px;display:grid;place-items:center}
+#main [data-group="1"] .ico{background:#244968;color:#e1f3ff}
+#main [data-group="2"] .ico{background:#564568;color:#fff1dc}
+#main [data-group="3"] .ico{background:#834628;color:#fff1dc}
+#main .app-row button{background:none;border:0;color:var(--muted);display:grid;place-items:center;min-width:44px;min-height:44px;border-radius:50%}
+#main .app-row button[aria-pressed=true]{color:var(--bronze);background:var(--warm)}
+#main .app-row button[aria-pressed=true] svg{fill:currentColor}
+#main .app-row small{display:block;color:var(--muted)}
+#main .pinned{padding:16px 18px;margin-bottom:16px;background:var(--dark);color:#fff9ed;border-radius:18px}
+#main .pinned h2{font-size:15px;color:inherit;margin:0 0 8px}
+#main .pinned div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:6px}
+#main .pinned a{display:flex;align-items:center;min-height:46px;color:inherit;border-radius:10px;padding:8px 10px;font-size:14px;font-weight:650;line-height:1.35;overflow-wrap:anywhere;background:#ffffff16}
+#main .pinned a:hover{background:#ffffff2a}
+#main .app-directory section>div.between{margin-bottom:8px}
+#main .pin-help{margin:0 0 12px;font-size:13px;color:var(--muted)}

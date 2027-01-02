@@ -294,25 +294,43 @@ function weekView(){
 const appURL=url=>new URL(url,'https://42dkp7m842-ui.github.io/study-os/').href;
 const allApps=()=>[...apps,...state.custom.map(c=>[c.name,'追加リンク',c.url])];
 let appQuery='',appGroup=-1;
+
+const pinKey='daily-guide.app-pins.v1';
+function readPins(){
+ try{
+  const v=JSON.parse(localStorage.getItem(pinKey));
+  return Array.isArray(v)?[...new Set(v.filter(x=>typeof x==='string'))].slice(0,6):[]
+ }catch{return []}
+}
+let pins=readPins();
+function pinShelf(){
+ const pinned=pins.map(url=>allApps().find(a=>a[2]===url)).filter(Boolean);
+ return pinned.length?`<section class="pinned"><h2>よく使うアプリ</h2><div>${pinned.map(([name,,url])=>goto(url,esc(name),'pinned-link')).join('')}</div></section>`:''
+}
+function appRow(name,desc,url,glyph){
+ return `<div class="app-row">${goto(url,`<span class="ico">${ico(glyph)}</span><div class="grow"><b>${esc(name)}</b><small>${esc(desc)}</small></div>`,'app')}<button type="button" data-pin="${esc(url)}" aria-label="${esc(name)} を固定" aria-pressed="${pins.includes(url)}">${ico('star')}</button></div>`
+}
 function appsView(){
  const groups=[...GROUPS,...(state.custom.length?[['追加したアプリ',allApps().slice(apps.length)]]:[])];
  if(appGroup>=groups.length)appGroup=-1;
  const glyph=['week','book','notes','edit','book','notes','play','book','habit','bag','money','star','leaf','notes','book','leaf','star','book'];
  let n=0;
  return `<div class="between title"><h1>アプリを開く</h1>${btn(ico('plus')+' 追加','add-app','btn soft')}</div>
+ <div id="pin-shelf">${pinShelf()}</div><div class="pin-help" role="status" id="pin-status">星を押すと、このブラウザで上部に6件まで固定できます。</div>
  <div class="app-finder"><label>${ico('search')}<input type="search" id="app-query" placeholder="名前・目的で検索" aria-label="アプリを検索" value="${esc(appQuery)}"></label>
  <div class="app-filters" role="group" aria-label="目的で絞り込み">${['すべて',...groups.map(g=>g[0])].map((name,i)=>`<button data-group-index="${i-1}" aria-pressed="${appGroup===i-1}">${name}</button>`).join('')}</div><small role="status" id="app-count"></small></div>
  <div class="app-directory">${groups.map(([name,items],i)=>`<section data-group="${i}"><div class="between"><h2>${name}</h2>${i===GROUPS.length?btn('リンクを整理','manage-apps','text-btn'):''}</div>
- <div class="app-list">${items.map(([name,desc,url])=>goto(url,`<span class="ico">${ico(glyph[n++]||'apps')}</span><div class="grow"><b>${esc(name)}</b><small>${esc(desc)}</small></div>${ico('arrow')}`,'app')).join('')}</div></section>`).join('')}</div>`
+ <div class="app-list">${items.map(([name,desc,url])=>appRow(name,desc,url,glyph[n++]||'apps')).join('')}</div></section>`).join('')}</div>`
 }
 function filterApps(){
  const normalize=t=>t.normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+ $('pin-shelf').hidden=appGroup>=0||!!appQuery.trim();
  let count=0;
  for(const group of document.querySelectorAll('.app-directory section')){
  let seen=0;
  for(const el of group.querySelectorAll('a.app')){
  const show=(appGroup<0||appGroup===Number(group.dataset.group))&&normalize(el.textContent).includes(normalize(appQuery));
- el.hidden=!show;if(show)seen++;
+ el.hidden=!show;el.parentElement.hidden=!show;if(show)seen++;
  }
  group.hidden=!seen;count+=seen;
  }
@@ -320,6 +338,20 @@ function filterApps(){
 }
 function bindFinder(){
  const field=$('app-query');if(!field)return;
+ for(const button of document.querySelectorAll('.app-row button[data-pin]'))button.onclick=()=>{
+  const url=button.dataset.pin;
+  const next=pins.filter(x=>x!==url&&allApps().some(a=>a[2]===x));
+  const adding=!pins.includes(url);
+  if(adding&&next.length>=6){$('pin-status').textContent='6件を固定中です。星をもう一度押すと解除できます。';return}
+  if(adding)next.unshift(url);
+  const y=button.getBoundingClientRect().top;
+  pins=next;
+  let status=adding?'上部に固定しました。':'固定を解除しました。';
+  try{localStorage.setItem(pinKey,JSON.stringify(pins))}catch{status+=' この画面の間のみ有効です。'}
+  for(const b of document.querySelectorAll('.app-row button[data-pin]'))b.setAttribute('aria-pressed',String(pins.includes(b.dataset.pin)));
+  $('pin-shelf').innerHTML=pinShelf();$('pin-status').textContent=status;
+  window.scrollBy({top:button.getBoundingClientRect().top-y,behavior:'instant'})
+ };
  field.oninput=()=>{appQuery=field.value;filterApps()};
  const tabs=document.querySelectorAll('[data-group-index]');
  for(const t of tabs)t.onclick=()=>{appGroup=Number(t.dataset.groupIndex);for(const el of tabs)el.setAttribute('aria-pressed',String(el===t));filterApps()};

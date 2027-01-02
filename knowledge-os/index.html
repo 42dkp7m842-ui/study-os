@@ -72,7 +72,16 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid cur
  .daybar-label{white-space:normal;font-size:11px;line-height:1.45;font-variant-numeric:tabular-nums}
  .daybar-label span{display:block}
 }
-</style></head>
+</style><style id="home-layout">
+.dashboard-grid{scroll-margin-block-start:92px}
+
+.main .hero-card{padding:clamp(16px,4vw,30px);gap:16px;border-radius:18px;box-shadow:0 10px 30px #102c200a}
+.main .hero-title{font-size:clamp(23px,4vw,33px);line-height:1.45;text-wrap:balance}
+.main .hero-desc{margin:8px 0;line-height:1.6}
+.main .hero-left{gap:10px}.main .hero-card .button-row>.btn{min-height:46px}
+@media(max-width:640px){.main .today-side{padding:12px;gap:6px}.main .today-side .big-check{width:44px;height:44px;font-size:24px}.main .stats{gap:6px;margin-block:12px}.main .hero-card .button-row{margin:8px 0 0}}
+</style>
+</head>
 <body>
 <div id="app" class="app"><div class="topbar"><div class="topbar-inner"><div class="brand"><span class="brand-mark">K</span> KNOWLEDGE OS</div><div class="top-copy"><h1>ビジネスを、理解する力へ。</h1><div class="subtitle">日経ニュースを、使える知識に変える個人ライブラリ。</div></div></div></div><main class="main"><p class="muted">データを読み込んでいます…</p></main></div>
 <div id="modal-root"></div><div id="toast-root"></div>
@@ -186,6 +195,6 @@ init();
 })();
 </script>
 <script defer src="return-nav.js"></script>
-<script defer src="./daily-steps.js?v=1"></script>
+<script defer src="./daily-steps.js?v=2"></script>
 </body>
 </html>
