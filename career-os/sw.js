@@ -1,5 +1,5 @@
-const cacheName = "career-os-shell-v19-studio-visual1";
-const assets = ["./daily-steps.js?v=2",
+const cacheName = "career-os-shell-v19-studio-studio4";
+const assets = ["./daily-steps.js?v=4",
   "../return-nav.js",
   "../personal-cloud-sync.mjs?v=62",
   "./",

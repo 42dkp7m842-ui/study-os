@@ -303,24 +303,45 @@ function readPins(){
  }catch{return []}
 }
 let pins=readPins();
+const identityMarks=new Map(Object.entries({
+ "Study OS": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#14392c\"/><path transform=\"translate(8 8)\" d=\"M4 20V5l8 9 8-9v15M8 20v-5m8 5v-5\" stroke=\"#ebddad\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "USCPA Word Lab": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#203c67\"/><path transform=\"translate(8 8)\" d=\"M3 5h13v12H3zM7 20h13V9M6 9l2 5 2-4 2 4 1-5\" stroke=\"#c7e5ff\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "USCPA Knowledge Lab": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#164e4b\"/><path transform=\"translate(8 8)\" d=\"M12 3 2 8l10 5 10-5zM3 12l9 5 9-5M3 16l9 5 9-5\" stroke=\"#a6f1d4\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "簿記論演習ツール": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#214769\"/><path transform=\"translate(8 8)\" d=\"M4 3h16v18H4zM4 9h16M12 9v12M7 6h5m-5 7h2m6 0h2m-10 4h2m6 0h2\" stroke=\"#ffda96\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "財務諸表論 理論": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#1b3d57\"/><path transform=\"translate(8 8)\" d=\"M5 3h11l3 3v15H5zM9 8h4m-4 4h6m-6 4h3m4-13v4h3\" stroke=\"#cbe7f6\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "国税徴収法 Knowledge Lab": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#183952\"/><path transform=\"translate(8 8)\" d=\"M12 3v17M4 6h16M7 21h10M5 6l-3 8q3 4 6 0L5 6m14 0-3 8q3 4 6 0z\" stroke=\"#ffe6ad\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "FLUENCY LAB": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#25488a\"/><path transform=\"translate(8 8)\" d=\"M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4\" stroke=\"#bfeafa\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "GRAMMAR LAB": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#235349\"/><path transform=\"translate(8 8)\" d=\"M7 4H4v16h3M17 4h3v16h-3M8 12h8m-4-4 4 4-4 4\" stroke=\"#d9edaa\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "RHYTHM": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#22493f\"/><path transform=\"translate(8 8)\" d=\"M2 13h4l3-9 5 16 3-10 2 3h3\" stroke=\"#bceec9\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "CAREER OS": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#203951\"/><path transform=\"translate(8 8)\" d=\"M3 20h18M5 17v-4h5V9h5V5h5M15 3h5v5\" stroke=\"#f4d7a9\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "Money Plan Lab": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#103c46\"/><path transform=\"translate(8 8)\" d=\"M3 20h18M5 16v-4m6 4V9m6 7V6M3 9l6-5 5 1 6-3\" stroke=\"#b0ead8\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "THINK DAY": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#2e503f\"/><path transform=\"translate(8 8)\" d=\"M2 16h20M5 20h14M6 16a6 6 0 0 1 12 0M12 3v3M4 6l2 2m14-2-2 2\" stroke=\"#ffe2a5\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "THE CODE": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#433933\"/><path transform=\"translate(8 8)\" d=\"M10 6H5v6h5v5l-3 2M20 6h-5v6h5v5l-3 2\" stroke=\"#f4dfba\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "MIND CAPITAL": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#313b68\"/><path transform=\"translate(8 8)\" d=\"M12 20C3 17 3 12 3 8c6 1 9 5 9 12Zm0 0c9-3 9-8 9-12-6 1-9 5-9 12Zm-4-10 4-7 4 7\" stroke=\"#e3d6fc\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "Knowledge OS": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#293f5f\"/><path transform=\"translate(8 8)\" d=\"M9 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0M12 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M9 7l6 2M7 9l1 6m4 1 4-4\" stroke=\"#bdddfa\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "Recipe Lab": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#71432b\"/><path transform=\"translate(8 8)\" d=\"M3 11h18q-1 9-9 9t-9-9M8 21h8M8 7q-2-2 0-4m5 4q-2-2 0-4m5 4q-2-2 0-4\" stroke=\"#ffdfab\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "LIFE PORTFOLIO": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#59456d\"/><path transform=\"translate(8 8)\" d=\"M3 18 10 6l4 7 3-4 5 9H3M16 5a2 2 0 1 0 .01 0\" stroke=\"#f9dbc6\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+ "BOOK CURATOR": "<svg class=\"signature\" viewBox=\"0 0 40 40\" aria-hidden=\"true\" width=\"40\" height=\"40\"><rect width=\"40\" height=\"40\" rx=\"12\" fill=\"#46362c\"/><path transform=\"translate(8 8)\" d=\"M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14\" stroke=\"#edd7af\" stroke-width=\"1.8\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>"
+}));
+function brandIcon(name,url){
+ return apps.some(([n,,u])=>n===name&&u===url)&&identityMarks.get(name)||ico('apps')
+}
 function pinShelf(){
  const pinned=pins.map(url=>allApps().find(a=>a[2]===url)).filter(Boolean);
- return pinned.length?`<section class="pinned"><h2>よく使うアプリ</h2><div>${pinned.map(([name,,url])=>goto(url,esc(name),'pinned-link')).join('')}</div></section>`:''
+ return pinned.length?`<section class="pinned"><h2>よく使うアプリ</h2><div>${pinned.map(([name,,url])=>goto(url,brandIcon(name,url)+`<span>${esc(name)}</span>`,'pinned-link')).join('')}</div></section>`:''
 }
-function appRow(name,desc,url,glyph){
- return `<div class="app-row">${goto(url,`<span class="ico">${ico(glyph)}</span><div class="grow"><b>${esc(name)}</b><small>${esc(desc)}</small></div>`,'app')}<button type="button" data-pin="${esc(url)}" aria-label="${esc(name)} を固定" aria-pressed="${pins.includes(url)}">${ico('star')}</button></div>`
+function appRow(name,desc,url){
+ return `<div class="app-row">${goto(url,`<span class="ico">${brandIcon(name,url)}</span><div class="grow"><b>${esc(name)}</b><small>${esc(desc)}</small></div>`,'app')}<button type="button" data-pin="${esc(url)}" aria-label="${esc(name)} を固定" aria-pressed="${pins.includes(url)}">${ico('star')}</button></div>`
 }
 function appsView(){
  const groups=[...GROUPS,...(state.custom.length?[['追加したアプリ',allApps().slice(apps.length)]]:[])];
  if(appGroup>=groups.length)appGroup=-1;
- const glyph=['week','book','notes','edit','book','notes','play','book','habit','bag','money','star','leaf','notes','book','leaf','star','book'];
- let n=0;
  return `<div class="between title"><h1>アプリを開く</h1>${btn(ico('plus')+' 追加','add-app','btn soft')}</div>
  <div id="pin-shelf">${pinShelf()}</div><div class="pin-help" role="status" id="pin-status">星を押すと、このブラウザで上部に6件まで固定できます。</div>
  <div class="app-finder"><label>${ico('search')}<input type="search" id="app-query" placeholder="名前・目的で検索" aria-label="アプリを検索" value="${esc(appQuery)}"></label>
  <div class="app-filters" role="group" aria-label="目的で絞り込み">${['すべて',...groups.map(g=>g[0])].map((name,i)=>`<button data-group-index="${i-1}" aria-pressed="${appGroup===i-1}">${name}</button>`).join('')}</div><small role="status" id="app-count"></small></div>
  <div class="app-directory">${groups.map(([name,items],i)=>`<section data-group="${i}"><div class="between"><h2>${name}</h2>${i===GROUPS.length?btn('リンクを整理','manage-apps','text-btn'):''}</div>
- <div class="app-list">${items.map(([name,desc,url])=>appRow(name,desc,url,glyph[n++]||'apps')).join('')}</div></section>`).join('')}</div>`
+ <div class="app-list">${items.map(([name,desc,url])=>appRow(name,desc,url)).join('')}</div></section>`).join('')}</div>`
 }
 function filterApps(){
  const normalize=t=>t.normalize('NFKC').toLowerCase().replace(/\s+/g,'');
